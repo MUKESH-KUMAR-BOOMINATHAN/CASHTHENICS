@@ -1,0 +1,490 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { api, errorMessage } from "../lib/api";
+import { cleanAmountInput, friendlyDate, rupees, shortDate, toNum } from "../lib/format";
+import { celebrate } from "../lib/haptics";
+import { keys, useDashboard, useExpenses, useGoals, useMeta, useRefreshAll, useWrappedIndex } from "../lib/queries";
+import type { Budget, Goal, LimitRow } from "../lib/types";
+import { useAddExpense } from "../components/AddExpense";
+import { useToast } from "../components/Toast";
+import { Button, Card, CardTitle, Chip, Empty, Field, PageHeader, Progress, Segmented, Sheet, Skeleton } from "../components/ui";
+
+export default function Money() {
+  const [params, setParams] = useSearchParams();
+  const tab = (params.get("tab") as "spent" | "plan") || "spent";
+  return (
+    <div>
+      <PageHeader title="Money" />
+      <div className="px-4">
+        <Segmented
+          label="Money sections"
+          value={tab}
+          onChange={(v) => setParams(v === "spent" ? {} : { tab: v }, { replace: true })}
+          options={[
+            { value: "spent", label: "Expenses" },
+            { value: "plan", label: "Budget & goals" },
+          ]}
+        />
+      </div>
+      <div className="mt-4 px-4">{tab === "spent" ? <ExpensesTab /> : <PlanTab openGoal={params.get("goal") === "1"} />}</div>
+    </div>
+  );
+}
+
+// ---------------- Expenses ----------------
+function ExpensesTab() {
+  const { data: index } = useWrappedIndex();
+  const { data: dash } = useDashboard();
+  const { data: meta } = useMeta();
+  const { openEdit, openAdd } = useAddExpense();
+  const [monthIdx, setMonthIdx] = useState(0);
+  const [category, setCategory] = useState<string | undefined>();
+  const months = index?.months ?? [];
+  const month = months[monthIdx];
+  const { data, isLoading } = useExpenses({ from: month?.start, to: month?.end, category });
+  const today = dash?.today ?? "";
+  const cat = (k: string) => meta?.categories.find((c) => c.key === k);
+
+  const groups = useMemo(() => {
+    const out: { date: string; total: number; items: NonNullable<typeof data>["items"] }[] = [];
+    for (const e of data?.items ?? []) {
+      let g = out[out.length - 1];
+      if (!g || g.date !== e.spent_on) {
+        g = { date: e.spent_on, total: 0, items: [] };
+        out.push(g);
+      }
+      g.items.push(e);
+      g.total += toNum(e.amount);
+    }
+    return out;
+  }, [data]);
+
+  return (
+    <div className="flex flex-col gap-4">
+      {month && (
+        <div className="flex items-center justify-between rounded-2xl bg-surface px-1 py-1">
+          <button
+            onClick={() => setMonthIdx((i) => Math.min(i + 1, months.length - 1))}
+            disabled={monthIdx >= months.length - 1}
+            className="grid h-11 w-11 place-items-center rounded-xl text-xl disabled:opacity-30"
+            aria-label="Previous month"
+          >
+            ‹
+          </button>
+          <div className="text-center">
+            <p className="font-semibold">{monthIdx === 0 ? "This month" : month.label}</p>
+            <p className="text-xs text-faint">
+              {shortDate(month.start)} – {shortDate(month.end)}
+            </p>
+          </div>
+          <button
+            onClick={() => setMonthIdx((i) => Math.max(i - 1, 0))}
+            disabled={monthIdx === 0}
+            className="grid h-11 w-11 place-items-center rounded-xl text-xl disabled:opacity-30"
+            aria-label="Next month"
+          >
+            ›
+          </button>
+        </div>
+      )}
+
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+        <Chip selected={!category} onClick={() => setCategory(undefined)}>
+          All
+        </Chip>
+        {meta?.categories.map((c) => (
+          <Chip key={c.key} selected={category === c.key} onClick={() => setCategory(category === c.key ? undefined : c.key)} className="shrink-0">
+            {c.emoji} {c.label}
+          </Chip>
+        ))}
+      </div>
+
+      {data && data.items.length > 0 && (
+        <div className="flex items-baseline justify-between px-1">
+          <span className="text-muted">{category ? cat(category)?.label : "Total spent"}</span>
+          <span className="num text-2xl font-bold">{rupees(data.total)}</span>
+        </div>
+      )}
+
+      {isLoading ? (
+        <div className="flex flex-col gap-3">
+          <Skeleton className="h-16" />
+          <Skeleton className="h-16" />
+          <Skeleton className="h-16" />
+        </div>
+      ) : groups.length === 0 ? (
+        <Card>
+          <Empty
+            emoji="🧾"
+            title={category ? "Nothing in this category" : "No expenses here yet"}
+            body="Tap + whenever you pay for something. Rent and mess fees are already counted from your profile."
+            action={<Button variant="secondary" onClick={() => openAdd({ category })}>Add expense</Button>}
+          />
+        </Card>
+      ) : (
+        groups.map((g) => (
+          <section key={g.date}>
+            <div className="mb-1 flex justify-between px-1 text-sm">
+              <h3 className="font-semibold text-muted">{friendlyDate(g.date, today)}</h3>
+              <span className="num text-faint">{rupees(g.total)}</span>
+            </div>
+            <ul className="divide-y divide-line rounded-3xl bg-surface px-4">
+              {g.items.map((e) => (
+                <li key={e.id}>
+                  <button onClick={() => openEdit(e)} className="flex min-h-14 w-full items-center gap-3 py-2.5 text-left active:opacity-70">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-surface-2 text-xl" aria-hidden>
+                      {cat(e.category)?.emoji}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">{e.note || cat(e.category)?.label}</span>
+                      {e.note && <span className="text-sm text-faint">{cat(e.category)?.label}</span>}
+                    </span>
+                    <span className="num font-semibold">{rupees(e.amount)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      )}
+    </div>
+  );
+}
+
+// ---------------- Plan: budget, limits, goals ----------------
+function PlanTab({ openGoal }: { openGoal: boolean }) {
+  const { data: b } = useQuery({ queryKey: keys.budget, queryFn: () => api<Budget & { limits: LimitRow[] }>("/budget/current") });
+  const { data: goals, isLoading } = useGoals();
+  const [goalSheet, setGoalSheet] = useState(openGoal);
+  const [limitsOpen, setLimitsOpen] = useState(false);
+  const [active, setActive] = useState<Goal | null>(null);
+  const { data: meta } = useMeta();
+
+  if (!b) return <Skeleton className="h-64" />;
+  return (
+    <div className="flex flex-col gap-4">
+      <Card>
+        <CardTitle action={<Link to="/settings" className="text-sm font-semibold text-brand">Edit</Link>}>This month's plan</CardTitle>
+        <dl className="flex flex-col gap-2 text-[15px]">
+          <Line k="Salary" v={rupees(b.salary)} />
+          {toNum(b.rent) > 0 && <Line k="Rent" v={`− ${rupees(b.rent)}`} muted />}
+          {toNum(b.mess_cost) > 0 && <Line k="Mess" v={`− ${rupees(b.mess_cost)}`} muted />}
+          {toNum(b.other_fixed) > 0 && <Line k="Other fixed" v={`− ${rupees(b.other_fixed)}`} muted />}
+          <Line k="Savings" v={`− ${rupees(b.savings_target)}`} muted />
+          <div className="border-t border-line" />
+          <Line k="Free to spend" v={rupees(Math.max(toNum(b.spendable), 0))} strong />
+          <Line k="Spent so far" v={rupees(b.spent)} />
+          <Line k={toNum(b.money_left) < 0 ? "Over plan by" : "Left"} v={rupees(Math.abs(toNum(b.money_left)))} strong />
+        </dl>
+        <p className="mt-3 text-xs text-faint">
+          Budget month: {shortDate(b.month_start)} – {shortDate(b.month_end)}. Rent and mess come from your profile, so don't log them as expenses.
+        </p>
+      </Card>
+
+      <Card>
+        <CardTitle action={<button onClick={() => setLimitsOpen(true)} className="min-h-10 text-sm font-semibold text-brand">{b.limits.length ? "Edit" : "Set limits"}</button>}>
+          Category limits
+        </CardTitle>
+        {b.limits.length === 0 ? (
+          <p className="text-sm text-muted">Optional. Set a monthly cap for things like food delivery and we'll give you a gentle heads-up at 70% and 100%.</p>
+        ) : (
+          <ul className="flex flex-col gap-4">
+            {b.limits.map((l) => {
+              const c = meta?.categories.find((x) => x.key === l.category);
+              return (
+                <li key={l.category}>
+                  <div className="mb-1.5 flex justify-between text-[15px]">
+                    <span>
+                      {c?.emoji} {c?.label}
+                    </span>
+                    <span className="num text-muted">
+                      <strong className="text-ink">{rupees(l.spent)}</strong> / {rupees(l.limit)}
+                    </span>
+                  </div>
+                  <Progress value={l.pct} tone={l.pct >= 100 ? "bad" : l.pct >= 70 ? "warn" : "brand"} label={`${c?.label} limit used`} />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
+
+      <Card>
+        <CardTitle action={<button onClick={() => setGoalSheet(true)} className="min-h-10 text-sm font-semibold text-brand">+ New goal</button>}>Savings goals</CardTitle>
+        {isLoading ? (
+          <Skeleton className="h-16" />
+        ) : !goals?.length ? (
+          <Empty emoji="🎯" title="Save for something you want" body="A new phone, a trip home, or an emergency fund. Watching it grow is the fun part." action={<Button variant="secondary" onClick={() => setGoalSheet(true)}>Create a goal</Button>} />
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {goals.map((g) => (
+              <li key={g.id}>
+                <button onClick={() => setActive(g)} className="w-full rounded-2xl bg-surface-2 p-3.5 text-left active:opacity-80">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="font-semibold">
+                      <span aria-hidden>{g.emoji} </span>
+                      {g.name} {g.completed && <span className="ml-1 rounded-full bg-good px-2 py-0.5 text-xs text-white">Done!</span>}
+                    </span>
+                    <span className="num text-sm text-muted">{g.pct}%</span>
+                  </div>
+                  <Progress value={g.pct} tone={g.completed ? "good" : "accent"} label={`${g.name} progress`} />
+                  <p className="mt-2 text-sm text-muted">
+                    {rupees(g.saved)} of {rupees(g.target_amount)}
+                    {g.projected_date && !g.completed && ` · on pace for ${shortDate(g.projected_date)}`}
+                    {g.on_track === false && " (a bit behind the due date)"}
+                  </p>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <NewGoalSheet open={goalSheet} onClose={() => setGoalSheet(false)} />
+      <GoalSheet goal={active} onClose={() => setActive(null)} />
+      <LimitsSheet open={limitsOpen} onClose={() => setLimitsOpen(false)} />
+    </div>
+  );
+}
+
+function Line({ k, v, strong, muted }: { k: string; v: string; strong?: boolean; muted?: boolean }) {
+  return (
+    <div className={`flex justify-between ${strong ? "font-bold" : ""}`}>
+      <dt className={muted ? "text-muted" : ""}>{k}</dt>
+      <dd className={`num ${muted ? "text-muted" : ""}`}>{v}</dd>
+    </div>
+  );
+}
+
+const GOAL_IDEAS = [
+  { emoji: "🛟", name: "Emergency fund" },
+  { emoji: "📱", name: "New phone" },
+  { emoji: "🚆", name: "Trip home" },
+  { emoji: "🏍️", name: "Bike" },
+  { emoji: "💻", name: "Laptop" },
+];
+
+function NewGoalSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [name, setName] = useState("");
+  const [emoji, setEmoji] = useState("🎯");
+  const [target, setTarget] = useState("");
+  const [due, setDue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const refreshAll = useRefreshAll();
+  const toast = useToast();
+
+  useEffect(() => {
+    if (open) {
+      setName("");
+      setEmoji("🎯");
+      setTarget("");
+      setDue("");
+      setError("");
+    }
+  }, [open]);
+
+  async function save() {
+    setBusy(true);
+    setError("");
+    try {
+      await api("/goals", { method: "POST", body: { name, emoji, target_amount: target, due_date: due || null } });
+      await refreshAll();
+      onClose();
+      toast({ message: `${emoji} Goal created. Every rupee counts.` });
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Sheet open={open} onClose={onClose} title="New savings goal">
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap gap-2">
+          {GOAL_IDEAS.map((g) => (
+            <Chip
+              key={g.name}
+              selected={name === g.name}
+              onClick={() => {
+                setName(g.name);
+                setEmoji(g.emoji);
+              }}
+            >
+              {g.emoji} {g.name}
+            </Chip>
+          ))}
+        </div>
+        <Field label="Goal name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Something you want" />
+        <Field label="Target amount" prefix="₹" inputMode="decimal" value={target} onChange={(e) => setTarget(cleanAmountInput(e.target.value))} placeholder="15,000" />
+        <Field label="By when? (optional)" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+        {error && <p role="alert" className="rounded-2xl bg-bad-soft px-4 py-3 text-sm text-bad">{error}</p>}
+        <Button big block loading={busy} disabled={!name.trim() || toNum(target) <= 0} onClick={save}>
+          Create goal
+        </Button>
+      </div>
+    </Sheet>
+  );
+}
+
+function GoalSheet({ goal, onClose }: { goal: Goal | null; onClose: () => void }) {
+  const [amount, setAmount] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const refreshAll = useRefreshAll();
+  const toast = useToast();
+
+  useEffect(() => {
+    setAmount("");
+    setError("");
+  }, [goal?.id]);
+
+  if (!goal) return null;
+
+  async function contribute(sign: 1 | -1) {
+    setBusy(true);
+    setError("");
+    try {
+      const r = await api<Goal>(`/goals/${goal!.id}/contributions`, { method: "POST", body: { amount: String(sign * toNum(amount)) } });
+      await refreshAll();
+      onClose();
+      if (r.just_completed) {
+        celebrate();
+        toast({ message: `🎉 You reached ${goal!.name}! Take a moment to enjoy that.`, duration: 5000 });
+      } else {
+        toast({ message: sign > 0 ? `Added ${rupees(amount)} to ${goal!.name}.` : `Took ${rupees(amount)} out of ${goal!.name}.` });
+      }
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!confirm(`Delete "${goal!.name}"? Its history will be removed too.`)) return;
+    await api(`/goals/${goal!.id}`, { method: "DELETE" });
+    await refreshAll();
+    onClose();
+  }
+
+  return (
+    <Sheet open={!!goal} onClose={onClose} title={`${goal.emoji} ${goal.name}`}>
+      <div className="flex flex-col gap-4">
+        <div className="rounded-3xl bg-surface p-4">
+          <p className="num text-3xl font-extrabold">{rupees(goal.saved)}</p>
+          <p className="mb-3 text-sm text-muted">saved of {rupees(goal.target_amount)}</p>
+          <Progress value={goal.pct} tone={goal.completed ? "good" : "accent"} label="Goal progress" />
+          <p className="mt-2 text-sm text-muted">
+            {goal.completed
+              ? "Goal reached. Well done!"
+              : `${rupees(goal.remaining)} to go${goal.projected_date ? ` · on pace for ${shortDate(goal.projected_date)}` : ""}`}
+          </p>
+        </div>
+        <Field label="Amount" prefix="₹" inputMode="decimal" value={amount} onChange={(e) => setAmount(cleanAmountInput(e.target.value))} placeholder="500" />
+        {error && <p role="alert" className="rounded-2xl bg-bad-soft px-4 py-3 text-sm text-bad">{error}</p>}
+        <div className="flex gap-3">
+          <Button variant="secondary" disabled={toNum(amount) <= 0 || toNum(goal.saved) <= 0} loading={busy} onClick={() => contribute(-1)}>
+            Take out
+          </Button>
+          <Button block big variant="accent" disabled={toNum(amount) <= 0} loading={busy} onClick={() => contribute(1)}>
+            Add to goal
+          </Button>
+        </div>
+        <p className="text-xs text-faint">Goal money comes out of your monthly savings, not your spending budget.</p>
+        {goal.contributions.length > 0 && (
+          <div>
+            <p className="mb-1 text-sm font-medium text-muted">History</p>
+            <ul className="divide-y divide-line rounded-2xl bg-surface px-4 text-sm">
+              {goal.contributions.map((c) => (
+                <li key={c.id} className="flex justify-between py-2.5">
+                  <span className="text-muted">{shortDate(c.date)}</span>
+                  <span className={`num font-semibold ${toNum(c.amount) < 0 ? "text-muted" : "text-good"}`}>
+                    {toNum(c.amount) < 0 ? "−" : "+"}
+                    {rupees(Math.abs(toNum(c.amount)))}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <button onClick={remove} className="min-h-11 text-sm font-semibold text-bad">
+          Delete goal
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+function LimitsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { data: meta } = useMeta();
+  const { data } = useQuery({
+    queryKey: keys.limits,
+    queryFn: () => api<{ limits: Record<string, string>; suggested: Record<string, string> }>("/budget/limits"),
+    enabled: open,
+  });
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const refreshAll = useRefreshAll();
+  const toast = useToast();
+
+  useEffect(() => {
+    if (data) setValues(Object.fromEntries(Object.entries(data.limits).map(([k, v]) => [k, String(toNum(v))])));
+  }, [data]);
+
+  async function save() {
+    setBusy(true);
+    try {
+      const limits = Object.fromEntries((meta?.categories ?? []).map((c) => [c.key, values[c.key] || "0"]));
+      await api("/budget/limits", { method: "PUT", body: { limits } });
+      await refreshAll();
+      onClose();
+      toast({ message: "Limits saved." });
+    } catch (e) {
+      toast({ message: errorMessage(e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Sheet open={open} onClose={onClose} title="Category limits">
+      <p className="mb-4 text-sm text-muted">Leave empty for no limit. Suggestions are based on your free-to-spend money.</p>
+      <ul className="flex flex-col gap-3">
+        {(meta?.categories ?? [])
+          .filter((c) => c.key !== "money_home")
+          .map((c) => {
+            const sug = data?.suggested[c.key];
+            return (
+              <li key={c.key} className="flex items-center gap-3">
+                <span className="w-36 shrink-0 text-[15px]">
+                  {c.emoji} {c.label}
+                </span>
+                <div className="flex min-h-12 flex-1 items-center rounded-2xl border border-line bg-surface px-3">
+                  <span className="text-muted">₹</span>
+                  <input
+                    aria-label={`${c.label} monthly limit`}
+                    inputMode="decimal"
+                    value={values[c.key] ?? ""}
+                    onChange={(e) => setValues((v) => ({ ...v, [c.key]: cleanAmountInput(e.target.value) }))}
+                    placeholder={sug && toNum(sug) > 0 ? String(toNum(sug)) : "No limit"}
+                    className="num w-full bg-transparent px-1 outline-none placeholder:text-faint"
+                  />
+                </div>
+                {sug && toNum(sug) > 0 && !values[c.key] && (
+                  <button onClick={() => setValues((v) => ({ ...v, [c.key]: String(toNum(sug)) }))} className="min-h-10 text-xs font-semibold text-brand">
+                    Use
+                  </button>
+                )}
+              </li>
+            );
+          })}
+      </ul>
+      <Button big block className="mt-5" loading={busy} onClick={save}>
+        Save limits
+      </Button>
+    </Sheet>
+  );
+}

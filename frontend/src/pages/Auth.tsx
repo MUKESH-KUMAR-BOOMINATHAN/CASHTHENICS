@@ -1,0 +1,259 @@
+import { useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { errorMessage, signIn } from "../lib/api";
+import { Button, Field, Sheet } from "../components/ui";
+import { PrivacyContent } from "./Privacy";
+
+export function Welcome() {
+  return (
+    <div className="safe-top safe-bottom mx-auto flex min-h-dvh max-w-md flex-col px-6">
+      <div className="flex flex-1 flex-col justify-center gap-8 py-10">
+        <img src="/icon.svg" alt="" width={64} height={64} className="rounded-2xl" />
+        <div>
+          <h1 className="text-[34px] font-extrabold leading-tight tracking-tight">
+            Your salary,
+            <br />
+            your habits,
+            <br />
+            <span className="text-brand">sorted.</span>
+          </h1>
+          <p className="mt-3 text-lg text-muted">
+            Cashthenics helps you make your money last the whole month and keep your routines going, without lectures.
+          </p>
+        </div>
+        <ul className="flex flex-col gap-3 text-[15px]">
+          {[
+            ["💸", "Know exactly how much you can spend today"],
+            ["⚡", "Log an expense in under 10 seconds"],
+            ["🔥", "Build streaks for sleep, water, and workouts"],
+            ["🎁", "Get your own Wrapped every month"],
+          ].map(([e, t]) => (
+            <li key={t} className="flex items-center gap-3">
+              <span className="grid h-10 w-10 place-items-center rounded-2xl bg-surface text-xl" aria-hidden>
+                {e}
+              </span>
+              {t}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="flex flex-col gap-3 pb-6">
+        <Link to="/signup">
+          <Button big block>
+            Get started — it's free
+          </Button>
+        </Link>
+        <Link to="/login">
+          <Button big block variant="secondary">
+            I already have an account
+          </Button>
+        </Link>
+        <p className="text-center text-xs text-faint">
+          Your data stays private. <Link to="/privacy" className="underline">How we handle it</Link>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
+  const navigate = useNavigate();
+  return (
+    <div className="safe-top safe-bottom mx-auto flex min-h-dvh max-w-md flex-col px-6 pb-8">
+      <button onClick={() => navigate("/")} className="-ml-3 mt-3 grid h-12 w-12 place-items-center rounded-full active:bg-surface-2" aria-label="Back">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M15 5l-7 7 7 7" />
+        </svg>
+      </button>
+      <h1 className="mt-4 text-3xl font-extrabold tracking-tight">{title}</h1>
+      <p className="mb-6 mt-1 text-muted">{subtitle}</p>
+      {children}
+    </div>
+  );
+}
+
+function strength(pw: string): { label: string; tone: string; score: number } {
+  let score = 0;
+  if (pw.length >= 8) score++;
+  if (pw.length >= 12) score++;
+  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score++;
+  if (/\d/.test(pw)) score++;
+  if (/[^A-Za-z0-9]/.test(pw)) score++;
+  if (pw.length < 8) return { label: `${8 - pw.length} more character${8 - pw.length === 1 ? "" : "s"} needed`, tone: "text-faint", score: 0 };
+  if (score <= 2) return { label: "Okay — a longer password is safer", tone: "text-warn", score };
+  if (score <= 3) return { label: "Good password", tone: "text-good", score };
+  return { label: "Strong password", tone: "text-good", score };
+}
+
+function PasswordField({ value, onChange, autoComplete, showHint }: { value: string; onChange: (v: string) => void; autoComplete: string; showHint?: boolean }) {
+  const [visible, setVisible] = useState(false);
+  const s = strength(value);
+  return (
+    <div>
+      <div className="relative">
+        <Field
+          label="Password"
+          type={visible ? "text" : "password"}
+          autoComplete={autoComplete}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          minLength={showHint ? 8 : undefined}
+          maxLength={128}
+          required
+        />
+        <button
+          type="button"
+          onClick={() => setVisible((v) => !v)}
+          className="absolute bottom-1 right-1 min-h-11 rounded-xl px-3 text-sm font-semibold text-brand"
+          aria-label={visible ? "Hide password" : "Show password"}
+        >
+          {visible ? "Hide" : "Show"}
+        </button>
+      </div>
+      {showHint && value && (
+        <div className="mt-2 flex items-center gap-2" aria-live="polite">
+          <div className="flex gap-1" aria-hidden>
+            {[1, 2, 3, 4].map((i) => (
+              <span key={i} className={`h-1.5 w-8 rounded-full ${s.score >= i ? (s.score <= 2 ? "bg-warn" : "bg-good") : "bg-surface-2"}`} />
+            ))}
+          </div>
+          <span className={`text-sm ${s.tone}`}>{s.label}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Login() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const navigate = useNavigate();
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await signIn("/auth/login", { email, password });
+      navigate("/", { replace: true });
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <AuthShell title="Welcome back" subtitle="Sign in to see your month.">
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <Field label="Email" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <PasswordField value={password} onChange={setPassword} autoComplete="current-password" />
+        {error && (
+          <p role="alert" className="rounded-2xl bg-bad-soft px-4 py-3 text-sm text-bad">
+            {error}
+          </p>
+        )}
+        <Button type="submit" big block loading={busy} className="mt-2">
+          Sign in
+        </Button>
+        <p className="text-center text-sm text-muted">
+          New here?{" "}
+          <Link to="/signup" className="font-semibold text-brand">
+            Create an account
+          </Link>
+        </p>
+      </form>
+    </AuthShell>
+  );
+}
+
+export function Signup() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [adult, setAdult] = useState(false);
+  const [policy, setPolicy] = useState(false);
+  const [showPolicy, setShowPolicy] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const navigate = useNavigate();
+  const ready = email.includes("@") && password.length >= 8 && adult && policy;
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!ready) return;
+    setBusy(true);
+    setError("");
+    try {
+      await signIn("/auth/register", { email, password, age_confirmed: adult, accept_policy: policy });
+      navigate("/", { replace: true });
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <AuthShell title="Create your account" subtitle="Takes under a minute. No card, no spam.">
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <Field label="Email" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <PasswordField value={password} onChange={setPassword} autoComplete="new-password" showHint />
+        <div className="mt-1 flex flex-col gap-1">
+          <Check checked={adult} onChange={setAdult}>
+            I'm 18 or older
+          </Check>
+          <Check checked={policy} onChange={setPolicy}>
+            I agree to the{" "}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault(); // don't toggle the checkbox, and don't leave the page
+                setShowPolicy(true);
+              }}
+              className="font-semibold text-brand underline"
+            >
+              privacy policy and terms
+            </button>
+          </Check>
+        </div>
+        {error && (
+          <p role="alert" className="rounded-2xl bg-bad-soft px-4 py-3 text-sm text-bad">
+            {error}
+          </p>
+        )}
+        <Button type="submit" big block loading={busy} disabled={!ready} className="mt-2">
+          Create account
+        </Button>
+        <p className="text-center text-sm text-muted">
+          Already have one?{" "}
+          <Link to="/login" className="font-semibold text-brand">
+            Sign in
+          </Link>
+        </p>
+      </form>
+      <Sheet open={showPolicy} onClose={() => setShowPolicy(false)} title="Your data, in plain words">
+        <PrivacyContent />
+        <Button
+          big
+          block
+          className="mt-6"
+          onClick={() => {
+            setPolicy(true);
+            setShowPolicy(false);
+          }}
+        >
+          I agree
+        </Button>
+      </Sheet>
+    </AuthShell>
+  );
+}
+
+function Check({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: React.ReactNode }) {
+  return (
+    <label className="flex min-h-12 cursor-pointer items-center gap-3 text-[15px]">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-6 w-6 shrink-0 accent-[var(--brand)]" />
+      <span>{children}</span>
+    </label>
+  );
+}

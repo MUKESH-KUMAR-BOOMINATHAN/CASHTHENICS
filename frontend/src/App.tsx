@@ -1,0 +1,135 @@
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import { onAuthChange, refreshSession } from "./lib/api";
+import { useMe } from "./lib/queries";
+import { AddExpenseProvider } from "./components/AddExpense";
+import { ToastProvider } from "./components/Toast";
+import Layout from "./components/Layout";
+import { Button, Spinner } from "./components/ui";
+import Home from "./pages/Home";
+import { Login, Signup, Welcome } from "./pages/Auth";
+import Onboarding from "./pages/Onboarding";
+import Privacy from "./pages/Privacy";
+
+const Money = lazy(() => import("./pages/Money"));
+const Habits = lazy(() => import("./pages/Habits"));
+const Wrapped = lazy(() => import("./pages/Wrapped"));
+const WrappedStory = lazy(() => import("./pages/WrappedStory"));
+const Settings = lazy(() => import("./pages/Settings"));
+
+function Splash() {
+  return (
+    <div className="grid min-h-dvh place-items-center text-brand">
+      <div className="flex flex-col items-center gap-3">
+        <img src="/icon.svg" alt="" width={56} height={56} className="rounded-2xl" />
+        <Spinner />
+      </div>
+    </div>
+  );
+}
+
+/** Shown when the server can't be reached at launch. Retries by itself; never signs the user out. */
+function Reconnecting({ onRetry }: { onRetry: () => void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="mx-auto grid min-h-dvh max-w-md place-items-center px-8 text-center">
+      <div className="flex flex-col items-center gap-3">
+        <img src="/icon.svg" alt="" width={56} height={56} className="rounded-2xl" />
+        <h1 className="mt-2 text-xl font-bold">Reconnecting…</h1>
+        <p className="text-muted">
+          We can't reach Cashthenics right now. Your data is safe. This screen will retry on its own as soon as the connection is back.
+        </p>
+        <Button
+          variant="secondary"
+          className="mt-2"
+          loading={busy}
+          onClick={async () => {
+            setBusy(true);
+            await onRetry();
+            setBusy(false);
+          }}
+        >
+          Try now
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+export default function App() {
+  const [auth, setAuth] = useState<"checking" | "in" | "out" | "unreachable">("checking");
+  const qc = useQueryClient();
+
+  const boot = useCallback(async () => {
+    const result = await refreshSession();
+    setAuth(result === "ok" ? "in" : result === "signed_out" ? "out" : "unreachable");
+  }, []);
+
+  useEffect(() => {
+    const off = onAuthChange((signedIn) => {
+      setAuth(signedIn ? "in" : "out");
+      if (!signedIn) qc.clear(); // never keep one person's numbers in memory after sign-out
+    });
+    boot();
+    return () => {
+      off();
+    };
+  }, [qc, boot]);
+
+  // While unreachable at launch: retry every 5 seconds and whenever the phone comes back online.
+  useEffect(() => {
+    if (auth !== "unreachable") return;
+    const t = window.setInterval(boot, 5000);
+    window.addEventListener("online", boot);
+    return () => {
+      window.clearInterval(t);
+      window.removeEventListener("online", boot);
+    };
+  }, [auth, boot]);
+
+  return (
+    <ToastProvider>
+      {auth === "checking" ? (
+        <Splash />
+      ) : auth === "unreachable" ? (
+        <Reconnecting onRetry={boot} />
+      ) : auth === "out" ? (
+        <Routes>
+          <Route path="/" element={<Welcome />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/signup" element={<Signup />} />
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      ) : (
+        <SignedIn />
+      )}
+    </ToastProvider>
+  );
+}
+
+function SignedIn() {
+  const { data: me, isLoading, error, refetch } = useMe();
+  if (error && !me) return <Reconnecting onRetry={() => void refetch()} />;
+  if (isLoading || !me) return <Splash />;
+  if (!me.profile.onboarded) return <Onboarding me={me} />;
+  return (
+    <AddExpenseProvider>
+      <Suspense fallback={<Splash />}>
+        <Routes>
+          <Route path="/wrapped/:kind/:id" element={<WrappedStory />} />
+          <Route element={<Layout />}>
+            <Route path="/" element={<Home />} />
+            <Route path="/money" element={<Money />} />
+            <Route path="/habits" element={<Habits />} />
+            <Route path="/wrapped" element={<Wrapped />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/privacy" element={<Privacy />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
+    </AddExpenseProvider>
+  );
+}
