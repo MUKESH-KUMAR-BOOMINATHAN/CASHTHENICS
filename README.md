@@ -1,5 +1,7 @@
 # Cashthenics
 
+Start with the [complete documentation index](docs/README.md) for the companion vision, release plan, architecture, digital wellbeing, privacy, evaluation, and operations.
+
 Cashthenics is a companion for navigating daily life away from home: feeling heard, managing money, building routines, and finding the next manageable step. The PWA is its first delivery channel. Chat and conversational record capture are planned, not yet implemented.
 
 - [Companion vision and upcoming versions](docs/COMPANION_ROADMAP.md)

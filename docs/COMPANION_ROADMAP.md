@@ -12,6 +12,8 @@ Implemented: accounts, expense tracking, salary-cycle budgets, habits, savings g
 
 ## Release sequence
 
+See [delivery gates](DELIVERY_PLAN.md) for implementation order. V4.1 adds optional Android digital wellbeing context after the chat and grounded-reflection foundation; [its specification](DIGITAL_WELLBEING.md) defines permission, native integration, data coverage and deletion requirements. iOS activity support remains a separate feasibility investigation.
+
 | Release | User outcome | Scope | Exit evidence |
 | --- | --- | --- | --- |
 | V2.1: dependable foundation | Trust my records | Reproduce tests, review offline ownership and retry behavior, introduce database migrations, deploy a pilot, verify backup restoration | Passing tests, clean deployment, two-account checks, documented pilot failures |
