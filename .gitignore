@@ -25,3 +25,5 @@ Thumbs.db
 
 # Office lock files
 ~$*
+
+db/flyway.conf

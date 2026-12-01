@@ -1,0 +1,6 @@
+# Copy to flyway.conf (git-ignored) or pass as env vars. Never commit credentials.
+flyway.url=jdbc:postgresql://HOST:5432/DBNAME?sslmode=require
+flyway.user=DB_USER
+flyway.password=DB_PASSWORD
+flyway.locations=filesystem:db/migration
+flyway.baselineOnMigrate=false

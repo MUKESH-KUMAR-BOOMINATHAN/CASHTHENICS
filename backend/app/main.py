@@ -17,8 +17,9 @@ log = logging.getLogger("cashthenics")
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    # Dev/test convenience. Production schema changes go through Alembic (see README).
-    Base.metadata.create_all(bind=engine)
+    # Dev/test convenience only. In production the schema is owned by Flyway (db/migration).
+    if get_settings().env != "prod":
+        Base.metadata.create_all(bind=engine)
     yield
 
 
