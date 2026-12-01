@@ -17,7 +17,7 @@ COPY backend/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/ ./
 COPY --from=web /web/dist /app/frontend/dist
-RUN useradd --create-home appuser && chown -R appuser /app
+RUN useradd --create-home appuser && mkdir /data && chown -R appuser /app /data
 USER appuser
 EXPOSE 8000
 # Render/Railway inject $PORT; default to 8000 locally.

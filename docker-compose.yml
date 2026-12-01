@@ -1,0 +1,23 @@
+# Local run of the production image over plain HTTP (http://localhost:8000).
+# Uses dev mode + SQLite in a named volume so no external database is needed.
+# Production (Render + Neon) is unchanged: it uses the Dockerfile defaults.
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      CT_ENV: dev
+      CT_COOKIE_SECURE: "false"
+      CT_JWT_SECRET: local-docker-only-secret-0123456789-abcdefghijklmnop
+      CT_DATABASE_URL: sqlite:////data/cashthenics.db
+    volumes:
+      - app-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  app-data:
