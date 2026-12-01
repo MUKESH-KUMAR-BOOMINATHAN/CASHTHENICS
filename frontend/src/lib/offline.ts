@@ -47,6 +47,17 @@ export function newClientId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+/** Remove every locally stored per-user item. Call on sign-out and account deletion so a shared device never leaks or replays another person's data. */
+export function clearLocalUserData() {
+  try {
+    localStorage.removeItem(KEY);
+    localStorage.removeItem("ct.recent-categories");
+  } catch {
+    /* storage blocked: nothing to clear */
+  }
+  window.dispatchEvent(new Event("ct-queue-changed"));
+}
+
 let flushing = false;
 
 /** Send queued expenses. Returns how many synced. */

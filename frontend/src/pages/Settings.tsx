@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { clearLocalUserData, flushQueue } from "../lib/offline";
 import { api, downloadFile, errorMessage, setAccessToken, signOut } from "../lib/api";
 import { cleanAmountInput, rupees, shortDate, toNum } from "../lib/format";
 import { keys, useMe, useRefreshAll } from "../lib/queries";
@@ -11,6 +12,7 @@ import { Button, Card, CardTitle, Field, PageHeader, Sheet } from "../components
 export default function Settings() {
   const { data: me } = useMe();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const toast = useToast();
   const [deleting, setDeleting] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -74,7 +76,10 @@ export default function Settings() {
             variant="secondary"
             block
             onClick={async () => {
+              await flushQueue().catch(() => 0); // best effort: sync saved expenses before leaving
               await signOut().catch(() => setAccessToken(null));
+              clearLocalUserData();
+              queryClient.clear();
               navigate("/", { replace: true });
             }}
           >
@@ -203,6 +208,7 @@ function DeleteSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   async function confirmDelete() {
     setBusy(true);
@@ -210,6 +216,8 @@ function DeleteSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
     try {
       await api("/me", { method: "DELETE", body: { password } });
       setAccessToken(null);
+      clearLocalUserData();
+      queryClient.clear();
       navigate("/", { replace: true });
     } catch (e) {
       setError(errorMessage(e));

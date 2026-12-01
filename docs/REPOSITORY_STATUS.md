@@ -18,3 +18,10 @@ Remaining work before a real-user release:
 - Implement the V3 parser/confirmation vertical slice only after these reliability gates.
 
 Evidence is limited to the checks above; passing unit tests does not certify every product workflow. Original DOCX briefs remain historical source documents.
+
+## Free PWA launch prep — 1 December 2026
+
+- Change: sign-out and account deletion now clear the local offline expense queue and recent-category cache and the query cache. Sign-out first makes a best-effort sync of queued expenses. This closes the shared-device gap listed above; cross-account isolation has not been tested in a browser.
+- Verified: backend 37 tests passed; frontend 7 tests passed; `npm run build` succeeded (PWA service worker generated, 15 precache entries).
+- Not verified: Docker image build, hosted deployment, managed PostgreSQL, install on real Android/iOS devices.
+- Still open for the free launch: Alembic migrations (tables are created at startup), a visible recovery UI for permanently rejected queued expenses, browser workflow tests, and the operations checklist in OPERATIONS.md (operator, support contact, backups).
