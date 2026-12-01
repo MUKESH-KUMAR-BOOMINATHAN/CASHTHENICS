@@ -1,13 +1,18 @@
+import hashlib
+import hmac
+import secrets
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Cookie, HTTPException, Request, Response, status
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from ..config import get_settings
 from ..deps import DB
-from ..models import Consent, Profile, RefreshToken, User
-from ..schemas import LoginIn, RegisterIn, TokenOut
+from .. import mailer
+from ..models import Consent, EmailOtp, Profile, RefreshToken, User
+from ..schemas import LoginIn, RegisterIn, ResendCodeIn, TokenOut, VerificationRequiredOut, VerifyEmailIn
 from ..security import (
     create_access_token,
     hash_password,
@@ -53,8 +58,42 @@ def _client_key(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-@router.post("/register", response_model=TokenOut, status_code=201)
-def register(body: RegisterIn, response: Response, db: DB) -> TokenOut:
+def _code_hash(user_id: int, code: str) -> str:
+    key = get_settings().jwt_secret.encode()
+    return hmac.new(key, f"otp:{user_id}:{code}".encode(), hashlib.sha256).hexdigest()
+
+
+def _send_code(db, user: User) -> bool:
+    """Create and email a fresh code. Returns False if the resend cooldown is still running."""
+    s = get_settings()
+    now = datetime.now(timezone.utc)
+    last = db.execute(
+        select(EmailOtp).where(EmailOtp.user_id == user.id).order_by(EmailOtp.id.desc()).limit(1)
+    ).scalar_one_or_none()
+    if last and (now - _aware(last.created_at)).total_seconds() < s.otp_resend_seconds:
+        return False
+    for old in db.execute(select(EmailOtp).where(EmailOtp.user_id == user.id, EmailOtp.consumed_at.is_(None))).scalars():
+        old.consumed_at = now  # only the newest code is valid
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    db.add(EmailOtp(user_id=user.id, code_hash=_code_hash(user.id, code), expires_at=now + timedelta(minutes=s.otp_minutes)))
+    db.commit()
+    try:
+        mailer.send_otp(user.email, code)
+    except mailer.MailError:
+        raise HTTPException(503, "We couldn't send the email just now. Please try again in a minute.")
+    return True
+
+
+def _needs_verification(user: User) -> bool:
+    return get_settings().email_verification and user.email_verified_at is None
+
+
+def _verification_response(user: User) -> JSONResponse:
+    return JSONResponse(VerificationRequiredOut(email=user.email).model_dump(), status_code=202)
+
+
+@router.post("/register", response_model=TokenOut | VerificationRequiredOut, status_code=201)
+def register(body: RegisterIn, response: Response, db: DB):
     if not body.age_confirmed:
         raise HTTPException(422, "Cashthenics is for adults. Please confirm you are 18 or older.")
     if not body.accept_policy:
@@ -73,11 +112,14 @@ def register(body: RegisterIn, response: Response, db: DB) -> TokenOut:
     db.add(Consent(user_id=user.id, type="privacy_and_terms", version=version))
     db.add(Consent(user_id=user.id, type="age_18_plus", version=version))
     db.commit()
+    if _needs_verification(user):
+        _send_code(db, user)
+        return _verification_response(user)
     return _issue(db, response, user)
 
 
-@router.post("/login", response_model=TokenOut)
-def login(body: LoginIn, request: Request, response: Response, db: DB) -> TokenOut:
+@router.post("/login", response_model=TokenOut | VerificationRequiredOut)
+def login(body: LoginIn, request: Request, response: Response, db: DB):
     key = _client_key(request)
     if login_limiter.blocked(key):
         raise HTTPException(429, "Too many attempts. Please wait a minute and try again.")
@@ -85,7 +127,55 @@ def login(body: LoginIn, request: Request, response: Response, db: DB) -> TokenO
     if not verify_password(body.password, user.password_hash if user else None) or user is None:
         login_limiter.record_failure(key)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Email or password is incorrect.")
+    if _needs_verification(user):
+        _send_code(db, user)  # the password was right, so it is safe to say verification is needed
+        return _verification_response(user)
     return _issue(db, response, user)
+
+
+_BAD_CODE = "That code is incorrect or has expired. Request a new one."
+
+
+@router.post("/verify-email", response_model=TokenOut)
+def verify_email(body: VerifyEmailIn, request: Request, response: Response, db: DB) -> TokenOut:
+    key = "otp:" + _client_key(request)
+    if login_limiter.blocked(key):
+        raise HTTPException(429, "Too many attempts. Please wait a minute and try again.")
+    user = db.execute(select(User).where(User.email == body.email.strip().lower())).scalar_one_or_none()
+    otp = None
+    if user is not None:
+        otp = db.execute(
+            select(EmailOtp)
+            .where(EmailOtp.user_id == user.id, EmailOtp.consumed_at.is_(None))
+            .order_by(EmailOtp.id.desc())
+            .limit(1)
+        ).scalar_one_or_none()
+    now = datetime.now(timezone.utc)
+    if user is None or otp is None or _aware(otp.expires_at) <= now or otp.attempts >= get_settings().otp_max_attempts:
+        login_limiter.record_failure(key)
+        raise HTTPException(400, _BAD_CODE)
+    if not hmac.compare_digest(otp.code_hash, _code_hash(user.id, body.code)):
+        otp.attempts += 1
+        db.commit()
+        login_limiter.record_failure(key)
+        raise HTTPException(400, _BAD_CODE)
+    otp.consumed_at = now
+    user.email_verified_at = now
+    db.commit()
+    return _issue(db, response, user)
+
+
+@router.post("/resend-code", status_code=202)
+def resend_code(body: ResendCodeIn, request: Request, db: DB) -> dict:
+    """Answers the same way for every email, so it cannot be used to discover which emails have accounts."""
+    key = "resend:" + _client_key(request)
+    if login_limiter.blocked(key):
+        raise HTTPException(429, "Too many attempts. Please wait a minute and try again.")
+    login_limiter.record_failure(key)
+    user = db.execute(select(User).where(User.email == body.email.strip().lower())).scalar_one_or_none()
+    if user is not None and _needs_verification(user):
+        _send_code(db, user)
+    return {"status": "sent_if_account_exists"}
 
 
 @router.post("/refresh", response_model=TokenOut)

@@ -18,4 +18,6 @@ def test_migrations_cover_models():
         m = re.search(rf"CREATE TABLE {table.name} \((.*?)\n\);", sql, re.S)
         assert m, f"missing table {table.name}"
         for col in table.columns:
-            assert re.search(rf"^\s*{col.name} ", m.group(1), re.M), f"{table.name}.{col.name} missing"
+            in_create = re.search(rf"^\s*{col.name} ", m.group(1), re.M)
+            added = re.search(rf"ALTER TABLE {table.name} ADD COLUMN {col.name} ", sql)
+            assert in_create or added, f"{table.name}.{col.name} missing"

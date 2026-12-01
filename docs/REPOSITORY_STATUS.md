@@ -25,3 +25,11 @@ Evidence is limited to the checks above; passing unit tests does not certify eve
 - Verified: backend 37 tests passed; frontend 7 tests passed; `npm run build` succeeded (PWA service worker generated, 15 precache entries).
 - Not verified: Docker image build, hosted deployment, managed PostgreSQL, install on real Android/iOS devices.
 - Still open for the free launch: Alembic migrations (tables are created at startup), a visible recovery UI for permanently rejected queued expenses, browser workflow tests, and the operations checklist in OPERATIONS.md (operator, support contact, backups).
+
+## Email verification (one-time code) — 1 December 2026
+
+- Added: with `CT_EMAIL_VERIFICATION=true`, registration creates an unverified account and emails a 6-digit code through the Brevo HTTPS API (SMTP is not used; Render's free tier is believed to block it). No session is issued until `/api/auth/verify-email` succeeds. Signing in to an unverified account re-sends a code. Codes are stored as HMACs, expire after 10 minutes, lock after 5 wrong tries, and resends wait 60 seconds. Flyway `V2` adds `users.email_verified_at` and `email_otps`; it marks any pre-existing users verified.
+- Verified: backend 47 tests pass (9 cover the code flow with a stubbed mailer). Frontend build and 7 unit tests pass.
+- Not verified: delivery through real Brevo, spam-folder behaviour, the screens in a browser, V2 on real PostgreSQL.
+- Not implemented: password reset, field-level encryption of personal data (planned follow-up; the database relies on Neon's storage encryption and TLS).
+- Local note: delete `backend/cashthenics.db` if a local server errors on the new column; local databases are not migrated.

@@ -35,6 +35,20 @@ class LoginIn(BaseModel):
     password: str = Field(max_length=128)
 
 
+class VerificationRequiredOut(BaseModel):
+    verification_required: bool = True
+    email: str
+
+
+class VerifyEmailIn(BaseModel):
+    email: str = Field(max_length=254)
+    code: str = Field(pattern=r"^\d{6}$")
+
+
+class ResendCodeIn(BaseModel):
+    email: str = Field(max_length=254)
+
+
 class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"

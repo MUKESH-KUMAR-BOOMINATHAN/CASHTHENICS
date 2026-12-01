@@ -23,6 +23,14 @@ class Settings(BaseSettings):
     frontend_dist: Path = BACKEND_DIR.parent / "frontend" / "dist"
     policy_version: str = "2026-11-v1"
     login_failures_per_minute: int = 5
+    # Email one-time-code verification for new accounts (HTTPS mail API; Render free blocks SMTP).
+    email_verification: bool = False
+    brevo_api_key: str = ""
+    mail_from: str = ""  # a sender address verified in the mail provider
+    mail_from_name: str = "Cashthenics"
+    otp_minutes: int = 10
+    otp_max_attempts: int = 5
+    otp_resend_seconds: int = 60
 
     def validate_for_prod(self) -> None:
         if self.env == "prod":
@@ -30,6 +38,8 @@ class Settings(BaseSettings):
                 raise RuntimeError("CT_JWT_SECRET must be a random value of at least 32 characters in production")
             if not self.cookie_secure:
                 raise RuntimeError("CT_COOKIE_SECURE must be true in production")
+            if self.email_verification and not (self.brevo_api_key and self.mail_from):
+                raise RuntimeError("CT_BREVO_API_KEY and CT_MAIL_FROM are required when CT_EMAIL_VERIFICATION is on")
 
 
 @lru_cache

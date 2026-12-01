@@ -14,3 +14,9 @@ services:
         generateValue: true   # Render generates a long random value
       - key: CT_DATABASE_URL
         sync: false           # paste the Neon POOLED url, as postgresql+psycopg://...?sslmode=require
+      - key: CT_EMAIL_VERIFICATION
+        value: "true"         # new accounts must enter an emailed 6-digit code
+      - key: CT_BREVO_API_KEY
+        sync: false           # Brevo -> SMTP & API -> API keys
+      - key: CT_MAIL_FROM
+        sync: false           # the sender address you verified in Brevo
