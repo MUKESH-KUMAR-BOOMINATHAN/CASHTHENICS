@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { clearLocalUserData, flushQueue } from "../lib/offline";
 import { api, downloadFile, errorMessage, setAccessToken, signOut } from "../lib/api";
@@ -7,7 +7,7 @@ import { cleanAmountInput, rupees, shortDate, toNum } from "../lib/format";
 import { keys, useMe, useRefreshAll } from "../lib/queries";
 import { ordinal } from "./Onboarding";
 import { useToast } from "../components/Toast";
-import { Button, Card, CardTitle, Field, PageHeader, Sheet } from "../components/ui";
+import { Button, ButtonLink, Card, CardTitle, Field, PageHeader, Sheet } from "../components/ui";
 
 export default function Settings() {
   const { data: me } = useMe();
@@ -28,7 +28,7 @@ export default function Settings() {
         title="Settings"
         subtitle={me.email}
         action={
-          <button onClick={() => navigate(-1)} className="min-h-11 px-2 font-semibold text-brand">
+          <button onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate("/", { replace: true }))} className="min-h-11 shrink-0 px-2 font-semibold text-brand">
             Done
           </button>
         }
@@ -63,11 +63,9 @@ export default function Settings() {
             >
               ⬇ Download all my data
             </Button>
-            <Link to="/privacy">
-              <Button variant="ghost" block>
-                Read how we handle your data
-              </Button>
-            </Link>
+            <ButtonLink to="/privacy" variant="ghost" block>
+              Read how we handle your data
+            </ButtonLink>
           </div>
         </Card>
 

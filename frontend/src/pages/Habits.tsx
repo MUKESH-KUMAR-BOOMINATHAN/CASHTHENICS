@@ -96,7 +96,7 @@ export default function Habits() {
                     <div className="min-w-0 flex-1">
                       <HabitRow habit={h} day={selected} />
                     </div>
-                    <button onClick={() => setEditing(h)} aria-label={`Edit ${h.name}`} className="grid h-11 w-8 place-items-center text-faint">
+                    <button onClick={() => setEditing(h)} aria-label={`Edit ${h.name}`} className="grid h-11 w-11 shrink-0 place-items-center text-faint">
                       ⋮
                     </button>
                   </li>

@@ -195,9 +195,21 @@ export async function downloadFile(path: string, fallbackName: string, retried =
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-export async function signIn(path: "/auth/login" | "/auth/register", body: unknown) {
-  const data = await api<{ access_token: string }>(path, { method: "POST", body });
+/** Returns { verificationRequired: true } when the server wants an emailed code before it will sign the user in. */
+export async function signIn(path: "/auth/login" | "/auth/register", body: unknown): Promise<{ verificationRequired: boolean; email?: string }> {
+  const data = await api<{ access_token?: string; verification_required?: boolean; email?: string }>(path, { method: "POST", body });
+  if (data.verification_required) return { verificationRequired: true, email: data.email };
+  setAccessToken(data.access_token ?? null);
+  return { verificationRequired: false };
+}
+
+export async function verifyEmail(email: string, code: string) {
+  const data = await api<{ access_token: string }>("/auth/verify-email", { method: "POST", body: { email, code } });
   setAccessToken(data.access_token);
+}
+
+export async function resendCode(email: string) {
+  await api("/auth/resend-code", { method: "POST", body: { email } });
 }
 
 export async function signOut() {

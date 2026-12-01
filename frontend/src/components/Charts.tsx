@@ -15,6 +15,7 @@ export function DailyBars({
   today: string;
 }) {
   const [sel, setSel] = useState<number | null>(null);
+  if (days.length === 0) return null;
   const values = days.map((d) => toNum(d.amount));
   const max = Math.max(...values, planPerDay, 1);
   const H = 120;
@@ -36,7 +37,7 @@ export function DailyBars({
           </>
         ) : null}
       </div>
-      <svg viewBox={`0 0 ${W} ${H + 18}`} className="w-full touch-none" role="img" aria-label="Spending per day this month">
+      <svg viewBox={`0 0 ${W} ${H + 18}`} className="w-full touch-pan-y" role="img" aria-label="Spending per day this month">
         {planPerDay > 0 && (
           <>
             <line x1={0} x2={W} y1={planY} y2={planY} stroke="var(--faint)" strokeDasharray="4 4" strokeWidth={1} />

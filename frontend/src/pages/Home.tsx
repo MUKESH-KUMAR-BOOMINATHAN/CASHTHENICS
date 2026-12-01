@@ -6,7 +6,7 @@ import type { Budget, Dashboard } from "../lib/types";
 import { useAddExpense } from "../components/AddExpense";
 import { CategoryBars, DailyBars } from "../components/Charts";
 import { HabitRow } from "../components/HabitRow";
-import { Button, Card, CardTitle, Empty, Progress, Skeleton } from "../components/ui";
+import { Button, ButtonLink, Card, CardTitle, Empty, Progress, Skeleton } from "../components/ui";
 
 export default function Home() {
   const { data, isLoading, error, refetch } = useDashboard();
@@ -30,14 +30,14 @@ function HomeView({ d }: { d: Dashboard }) {
   return (
     <div className="flex flex-col gap-4 px-4">
       <header className="safe-top flex items-center justify-between pt-5">
-        <div>
+        <div className="min-w-0">
           <p className="text-sm text-muted">{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}</p>
-          <h1 className="text-2xl font-bold tracking-tight">
+          <h1 className="truncate text-2xl font-bold tracking-tight">
             {d.greeting}
             {d.name ? `, ${d.name}` : ""}
           </h1>
         </div>
-        <Link to="/settings" aria-label="Settings and privacy" className="grid h-12 w-12 place-items-center rounded-full bg-surface text-lg font-bold text-brand">
+        <Link to="/settings" aria-label="Settings and privacy" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-surface text-lg font-bold text-brand">
           {(d.name || "⚙").slice(0, 1).toUpperCase()}
         </Link>
       </header>
@@ -82,7 +82,7 @@ function HomeView({ d }: { d: Dashboard }) {
           Today's habits {d.habits.total_today > 0 && <span className="font-normal text-muted">· {d.habits.done_today}/{d.habits.total_today}</span>}
         </CardTitle>
         {d.habits.habits.length === 0 ? (
-          <Empty emoji="🌱" title="No habits yet" body="Start with one or two: water, sleep, or a home-cooked meal." action={<Link to="/habits?add=1"><Button variant="secondary">Add a habit</Button></Link>} />
+          <Empty emoji="🌱" title="No habits yet" body="Start with one or two: water, sleep, or a home-cooked meal." action={<ButtonLink to="/habits?add=1" variant="secondary">Add a habit</ButtonLink>} />
         ) : (
           <div className="-my-1 divide-y divide-line">
             {d.habits.habits.slice(0, 5).map((h) => (

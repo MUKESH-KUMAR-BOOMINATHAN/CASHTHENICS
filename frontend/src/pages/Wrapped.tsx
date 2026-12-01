@@ -25,6 +25,7 @@ export default function Wrapped() {
 
   const year = data.years[0];
   const current = data.months[0];
+  if (!current) return <div className="px-4 pt-8"><Skeleton className="h-44" /></div>;
   const past = data.months.slice(1);
   const featured = past[0];
   const rest = data.latest_complete ? past.slice(1) : past; // the newest month is already the hero card

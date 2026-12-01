@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { Link, type LinkProps } from "react-router-dom";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "accent";
 
@@ -21,6 +22,7 @@ export function Button({
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; block?: boolean; big?: boolean; loading?: boolean }) {
   return (
     <button
+      type="button" // never submits a surrounding form unless a caller asks for type="submit"
       {...rest}
       disabled={rest.disabled || loading}
       aria-busy={loading || undefined}
@@ -29,6 +31,23 @@ export function Button({
     >
       {loading ? <Spinner /> : children}
     </button>
+  );
+}
+
+/** A link that looks like a Button. Avoids nesting a <button> inside an <a>, which is invalid and gives two tab stops. */
+export function ButtonLink({
+  variant = "primary",
+  block,
+  big,
+  className = "",
+  ...rest
+}: LinkProps & { variant?: Variant; block?: boolean; big?: boolean }) {
+  return (
+    <Link
+      {...rest}
+      className={`inline-flex items-center justify-center gap-2 rounded-2xl font-semibold transition select-none
+        ${big ? "min-h-14 px-6 text-lg" : "min-h-12 px-4 text-base"} ${block ? "flex w-full" : ""} ${variants[variant]} ${className}`}
+    />
   );
 }
 
@@ -110,8 +129,9 @@ export function Field({
   error,
   prefix,
   className = "",
+  inputClassName = "",
   ...input
-}: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: string; prefix?: string }) {
+}: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: string; prefix?: string; inputClassName?: string }) {
   const id = useId();
   return (
     <div className={className}>
@@ -129,7 +149,7 @@ export function Field({
           {...input}
           aria-invalid={!!error || undefined}
           aria-describedby={hint || error ? `${id}-hint` : undefined}
-          className="w-full bg-transparent py-3 text-ink outline-none placeholder:text-faint"
+          className={`w-full min-w-0 bg-transparent py-3 text-ink outline-none placeholder:text-faint ${inputClassName}`}
         />
       </div>
       {(hint || error) && (
@@ -209,7 +229,7 @@ export function Sheet({
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={title}>
-      <button aria-label="Close" className="anim-fade absolute inset-0 bg-black/45" onClick={onClose} tabIndex={-1} />
+      <button aria-hidden className="anim-fade absolute inset-0 bg-black/45" onClick={onClose} tabIndex={-1} />
       <div
         ref={panel}
         className="anim-sheet safe-bottom relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-bg"
@@ -245,6 +265,7 @@ export function Segmented<T extends string>({
       {options.map((o) => (
         <button
           key={o.value}
+          type="button"
           role="tab"
           aria-selected={value === o.value}
           onClick={() => onChange(o.value)}
@@ -262,9 +283,9 @@ export function Segmented<T extends string>({
 export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
   return (
     <header className="safe-top flex items-end justify-between gap-3 px-4 pb-3 pt-5">
-      <div>
+      <div className="min-w-0">
         <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-        {subtitle && <p className="text-sm text-muted">{subtitle}</p>}
+        {subtitle && <p className="truncate text-sm text-muted">{subtitle}</p>}
       </div>
       {action}
     </header>

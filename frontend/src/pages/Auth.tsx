@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { errorMessage, signIn } from "../lib/api";
-import { Button, Field, Sheet } from "../components/ui";
+import { errorMessage, resendCode, signIn, verifyEmail } from "../lib/api";
+import { Button, ButtonLink, Field, Sheet } from "../components/ui";
 import { PrivacyContent } from "./Privacy";
 
 export function Welcome() {
@@ -38,16 +38,12 @@ export function Welcome() {
         </ul>
       </div>
       <div className="flex flex-col gap-3 pb-6">
-        <Link to="/signup">
-          <Button big block>
-            Get started — it's free
-          </Button>
-        </Link>
-        <Link to="/login">
-          <Button big block variant="secondary">
-            I already have an account
-          </Button>
-        </Link>
+        <ButtonLink to="/signup" big block>
+          Get started — it's free
+        </ButtonLink>
+        <ButtonLink to="/login" big block variant="secondary">
+          I already have an account
+        </ButtonLink>
         <p className="text-center text-xs text-faint">
           Your data stays private. <Link to="/privacy" className="underline">How we handle it</Link>
         </p>
@@ -99,6 +95,7 @@ function PasswordField({ value, onChange, autoComplete, showHint }: { value: str
           onChange={(e) => onChange(e.target.value)}
           minLength={showHint ? 8 : undefined}
           maxLength={128}
+          inputClassName="pr-14"
           required
         />
         <button
@@ -129,6 +126,7 @@ export function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState("");
   const navigate = useNavigate();
 
   async function submit(e: FormEvent) {
@@ -136,13 +134,20 @@ export function Login() {
     setBusy(true);
     setError("");
     try {
-      await signIn("/auth/login", { email, password });
+      const r = await signIn("/auth/login", { email, password });
+      if (r.verificationRequired) {
+        setPendingEmail(r.email ?? email);
+        setBusy(false);
+        return;
+      }
       navigate("/", { replace: true });
     } catch (err) {
       setError(errorMessage(err));
       setBusy(false);
     }
   }
+
+  if (pendingEmail) return <CodeStep email={pendingEmail} onDone={() => navigate("/", { replace: true })} />;
 
   return (
     <AuthShell title="Welcome back" subtitle="Sign in to see your month.">
@@ -176,6 +181,7 @@ export function Signup() {
   const [showPolicy, setShowPolicy] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState("");
   const navigate = useNavigate();
   const ready = email.includes("@") && password.length >= 8 && adult && policy;
 
@@ -185,13 +191,20 @@ export function Signup() {
     setBusy(true);
     setError("");
     try {
-      await signIn("/auth/register", { email, password, age_confirmed: adult, accept_policy: policy });
+      const r = await signIn("/auth/register", { email, password, age_confirmed: adult, accept_policy: policy });
+      if (r.verificationRequired) {
+        setPendingEmail(r.email ?? email);
+        setBusy(false);
+        return;
+      }
       navigate("/", { replace: true });
     } catch (err) {
       setError(errorMessage(err));
       setBusy(false);
     }
   }
+
+  if (pendingEmail) return <CodeStep email={pendingEmail} onDone={() => navigate("/", { replace: true })} />;
 
   return (
     <AuthShell title="Create your account" subtitle="Takes under a minute. No card, no spam.">
@@ -255,5 +268,70 @@ function Check({ checked, onChange, children }: { checked: boolean; onChange: (v
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-6 w-6 shrink-0 accent-[var(--brand)]" />
       <span>{children}</span>
     </label>
+  );
+}
+
+/** Second step of first-time sign-in: enter the 6-digit code we emailed. */
+function CodeStep({ email, onDone }: { email: string; onDone: () => void }) {
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (code.length !== 6) return;
+    setBusy(true);
+    setError("");
+    try {
+      await verifyEmail(email, code);
+      onDone();
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  }
+
+  async function resend() {
+    setError("");
+    setNote("");
+    try {
+      await resendCode(email);
+      setNote("If that email can receive codes, a new one is on its way.");
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+
+  return (
+    <AuthShell title="Check your email" subtitle={`We sent a 6-digit code to ${email}. It expires in 10 minutes.`}>
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <Field
+          label="6-digit code"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+          maxLength={6}
+          required
+        />
+        {error && (
+          <p role="alert" className="rounded-2xl bg-bad-soft px-4 py-3 text-sm text-bad">
+            {error}
+          </p>
+        )}
+        {note && (
+          <p role="status" className="text-sm text-muted">
+            {note}
+          </p>
+        )}
+        <Button type="submit" big block loading={busy} disabled={code.length !== 6} className="mt-2">
+          Verify and continue
+        </Button>
+        <button type="button" onClick={resend} className="min-h-11 text-sm font-semibold text-brand">
+          Send a new code
+        </button>
+      </form>
+    </AuthShell>
   );
 }

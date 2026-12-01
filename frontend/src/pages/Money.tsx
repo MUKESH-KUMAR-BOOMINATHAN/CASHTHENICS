@@ -90,7 +90,7 @@ function ExpensesTab() {
       )}
 
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
-        <Chip selected={!category} onClick={() => setCategory(undefined)}>
+        <Chip selected={!category} onClick={() => setCategory(undefined)} className="shrink-0">
           All
         </Chip>
         {meta?.categories.map((c) => (
@@ -319,7 +319,7 @@ function NewGoalSheet({ open, onClose }: { open: boolean; onClose: () => void })
         </div>
         <Field label="Goal name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Something you want" />
         <Field label="Target amount" prefix="₹" inputMode="decimal" value={target} onChange={(e) => setTarget(cleanAmountInput(e.target.value))} placeholder="15,000" />
-        <Field label="By when? (optional)" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+        <Field label="By when? (optional)" type="date" min={new Date().toLocaleDateString("en-CA")} value={due} onChange={(e) => setDue(e.target.value)} />
         {error && <p role="alert" className="rounded-2xl bg-bad-soft px-4 py-3 text-sm text-bad">{error}</p>}
         <Button big block loading={busy} disabled={!name.trim() || toNum(target) <= 0} onClick={save}>
           Create goal
@@ -365,9 +365,13 @@ function GoalSheet({ goal, onClose }: { goal: Goal | null; onClose: () => void }
 
   async function remove() {
     if (!confirm(`Delete "${goal!.name}"? Its history will be removed too.`)) return;
-    await api(`/goals/${goal!.id}`, { method: "DELETE" });
-    await refreshAll();
-    onClose();
+    try {
+      await api(`/goals/${goal!.id}`, { method: "DELETE" });
+      await refreshAll();
+      onClose();
+    } catch (e) {
+      setError(errorMessage(e));
+    }
   }
 
   return (
