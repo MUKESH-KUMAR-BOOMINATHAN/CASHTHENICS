@@ -1,0 +1,16 @@
+# Render Blueprint: one Docker web service serves the API and the PWA. Database is Neon (external).
+services:
+  - type: web
+    name: cashthenics
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: CT_ENV
+        value: prod
+      - key: CT_COOKIE_SECURE
+        value: "true"
+      - key: CT_JWT_SECRET
+        generateValue: true   # Render generates a long random value
+      - key: CT_DATABASE_URL
+        sync: false           # paste the Neon POOLED url, as postgresql+psycopg://...?sslmode=require

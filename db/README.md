@@ -16,3 +16,10 @@ docker run --rm -v "%CD%/db/migration:/flyway/sql" flyway/flyway:10 \
 Back up before applying anything after V1.
 
 Status: V1 has not yet been applied to a real PostgreSQL instance; the drift test checks names only, not types.
+
+## Neon + Render
+
+- Create the Neon project/database. Neon gives a *direct* host and a *pooled* host (`-pooler` in the name).
+- **Flyway** uses the direct host: `jdbc:postgresql://<direct-host>/<db>?sslmode=require`. Run it from your machine with the Docker command above.
+- **The app** (`CT_DATABASE_URL` on Render) uses the pooled host, rewritten as `postgresql+psycopg://USER:PASSWORD@<pooler-host>/<db>?sslmode=require`.
+- Render's free plan sleeps after ~15 minutes idle, so the first request after a quiet period is slow. Neon free also auto-suspends its compute.
