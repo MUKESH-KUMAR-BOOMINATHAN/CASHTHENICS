@@ -13,6 +13,7 @@ Planning baseline: 29 November 2026. Future capabilities described here are not 
 | [Delivery plan](DELIVERY_PLAN.md) | Work sequence and release gates |
 | [Evaluation](EVALUATION.md) | Tests, parser benchmarks, pilot and metrics |
 | [Operations](OPERATIONS.md) | Deployment, monitoring and recovery |
+| [Pilot launch plan](PILOT_LAUNCH_PLAN.md) | Step-by-step deploy, smoke test, backup drill, two-user pilot |
 | [Decisions](decisions/README.md) | Chosen direction and open decisions |
 | [Evidence](evidence/README.md) | Authentic lifecycle and Codex evidence |
 | [Repository status](REPOSITORY_STATUS.md) | Actual verification and known gaps |

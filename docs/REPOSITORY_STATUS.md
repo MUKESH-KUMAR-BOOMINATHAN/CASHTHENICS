@@ -33,3 +33,12 @@ Evidence is limited to the checks above; passing unit tests does not certify eve
 - Not verified: delivery through real Brevo, spam-folder behaviour, the screens in a browser, V2 on real PostgreSQL.
 - Not implemented: password reset, field-level encryption of personal data (planned follow-up; the database relies on Neon's storage encryption and TLS).
 - Local note: delete `backend/cashthenics.db` if a local server errors on the new column; local databases are not migrated.
+
+## Pilot launch Phase 0 and pre-Neon checks — 1 December 2026
+
+Run on the developer machine (Windows 11, Docker Desktop 4.101.0) against commit 26d86e4. Uncommitted frontend edits in the working tree were stashed for the test, build and image.
+- Backend: 47 tests passed. Frontend: 7 tests passed; `npm run build` succeeded (15 precache entries).
+- Docker: image built; `docker compose` run served `/api/health` ok and the web app (HTTP 200). With `CT_ENV=prod`, startup is refused without a strong `CT_JWT_SECRET`, and without `CT_BREVO_API_KEY`/`CT_MAIL_FROM` when verification is on.
+- Flyway V1 and V2 applied successfully to a local PostgreSQL 17 container via `db/migrate.ps1`; `db/backup.ps1` produced a dump listing all tables.
+- The production image (`CT_ENV=prod`, verification off) on that migrated PostgreSQL passed an API smoke test: two accounts; 2 expenses totalling 200.50; a retried `client_id` did not duplicate; the other account saw 0 expenses; export did not include the other account; deletion needed the password, blocked later sign-in and left the first account intact.
+- Not verified: Neon, Render, Brevo delivery, the screens in a browser, phones, restore drill.

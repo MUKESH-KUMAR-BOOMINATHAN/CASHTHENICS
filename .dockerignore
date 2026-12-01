@@ -11,3 +11,5 @@
 **/*.db-*
 **/*.tsbuildinfo
 docs
+backups
+**/*.dump

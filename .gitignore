@@ -27,3 +27,7 @@ Thumbs.db
 ~$*
 
 db/flyway.conf
+
+# Database dumps contain real user data
+backups/
+*.dump
