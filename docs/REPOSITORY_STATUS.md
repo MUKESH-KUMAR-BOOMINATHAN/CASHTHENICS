@@ -58,3 +58,11 @@ Hosting decision: stay on the free Render web service + Neon PostgreSQL + Brevo,
 - Flyway V1, V2 and V3 applied successfully to a fresh local PostgreSQL 17.
 - The production image (`CT_ENV=prod`, verification off) on that database passed an 8-check API smoke test: health; default and saved daily plan (limit 300.00, snacks pocket 40.00); a retried `client_id` created one expense; a second account saw the default plan and no expenses. The web app returned HTTP 200.
 - Not verified: Neon, Render, Brevo delivery, the screens in a browser, phones, restore drill.
+
+## First deployment: Render + Neon + Brevo — 23 December 2026
+
+- Neon: project `cashthenics`, AWS Singapore, Postgres 18.7 (17 was selected in the form but 18 was created), free plan (1 GB). Flyway V1–V3 applied: all Success. First `db/backup.ps1` dump listed all 15 tables (46.9 KB). The developer machine's ISP resolver returned NXDOMAIN for Neon hosts, so the db scripts now pass `--dns 1.1.1.1` to Docker.
+- Brevo: free plan (300 emails/day). Sender verified; API key restricted to transactional email.
+- Render: free web service `cashthenics`, Singapore, from Blueprint at commit ee7b5af. URL https://cashthenics.onrender.com.
+- Live checks: `/api/health` returned `{"status":"ok"}`; `/` returned 200 HTML and `/sw.js` 200; a login for an unknown address returned 401 (database reachable); `/api/expenses` without a session returned 401; `/api/docs` returned 404 in prod; HSTS header present.
+- Not verified yet: Brevo code delivery to a real inbox, the Phase 4 smoke checklist, phones, restore drill.
