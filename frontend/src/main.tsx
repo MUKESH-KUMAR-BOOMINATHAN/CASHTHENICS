@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { QueryClient } from "@tanstack/react-query";
+import { onlineManager, QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { BrowserRouter } from "react-router-dom";
 import { registerSW } from "virtual:pwa-register";
@@ -9,6 +9,10 @@ import { captureInstallPrompt } from "./lib/install";
 import { OFFLINE_CACHE_VERSION, OFFLINE_MAX_AGE, offlinePersister } from "./lib/persist";
 import App from "./App";
 import "./index.css";
+
+// React Query v5 assumes it starts online and only reacts to later online/offline events. Start from the
+// real state, so an app opened without internet pauses its refreshes instead of failing them.
+onlineManager.setOnline(navigator.onLine);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -62,8 +66,9 @@ createRoot(document.getElementById("root")!).render(
         persister: offlinePersister,
         maxAge: OFFLINE_MAX_AGE,
         buster: OFFLINE_CACHE_VERSION,
-        // Only real server answers are saved; failed or empty queries are not.
-        dehydrateOptions: { shouldDehydrateQuery: (q) => q.state.status === "success" },
+        // Save every query that holds a server answer, including ones whose latest refresh failed while
+        // offline (they still hold the last good data). Queries that never loaded are not saved.
+        dehydrateOptions: { shouldDehydrateQuery: (q) => q.state.data !== undefined },
       }}
     >
       <BrowserRouter>

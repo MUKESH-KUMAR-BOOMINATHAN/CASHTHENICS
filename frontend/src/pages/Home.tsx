@@ -10,9 +10,11 @@ import { InstallNudge } from "../components/InstallHelper";
 import { Button, ButtonLink, Card, CardTitle, Empty, Progress, Skeleton } from "../components/ui";
 
 export default function Home() {
-  const { data, isLoading, error, refetch } = useDashboard();
+  const { data, isLoading, refetch } = useDashboard();
   if (isLoading) return <HomeSkeleton />;
-  if (error || !data)
+  // Only when there is nothing at all to show. A failed refresh keeps the last saved numbers on screen
+  // (the offline banner says how old they are).
+  if (!data)
     return (
       <div className="p-6">
         <Empty emoji="📡" title="Couldn't load your month" body="Check your connection and try again." action={<Button onClick={() => refetch()}>Try again</Button>} />

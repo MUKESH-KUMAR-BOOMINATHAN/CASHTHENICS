@@ -74,7 +74,7 @@ export default function WrappedStory() {
         </div>
       </div>
     );
-  if (error || !data)
+  if (!data)
     return (
       <div className="fixed inset-0 grid place-items-center p-8 text-center text-white" style={{ background: BG.teal }}>
         <div>
