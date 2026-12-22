@@ -81,3 +81,9 @@ Hosting decision: stay on the free Render web service + Neon PostgreSQL + Brevo,
 - Change: at launch the session check waits up to 60 s and quietly retries 502/503 answers every 2 s while online; after 4 s the splash says "Waking up Cashthenics…". The reconnecting screen now appears only if the server is still unreachable after a minute (or the phone is offline).
 - Verified: frontend 15 tests passed; build succeeded. A local proxy that answered 503 to every API call for the first 20 s: the app retried every 2 s, showed the waking message, and opened the Welcome screen at 20.2 s with no error screen.
 - Not verified: a real Render cold start on a phone.
+
+## Local run fixed — 24 December 2026
+
+- Problem (founder report): the app did not work locally. Cause: the git-ignored `backend/.env` still had `CT_ENV=prod` and `CT_COOKIE_SECURE=true` from an earlier tunnel setup. Production mode never creates tables (Flyway owns the schema), so the local SQLite file stayed empty (0 bytes) and sign-up returned 500 "no such table: users".
+- Change: the local `backend/.env` now uses `CT_ENV=dev` and `CT_COOKIE_SECURE=false`. `CT_ENV=prod` with a SQLite URL now refuses to start with a message saying what to change (`app/config.py`, 3 tests in `tests/test_config.py`).
+- Verified: backend 61 tests passed. Locally on http://localhost:8000: sign-up through the screens, onboarding, Home dashboard, and still signed in after reloading on another page.

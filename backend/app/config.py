@@ -34,6 +34,13 @@ class Settings(BaseSettings):
 
     def validate_for_prod(self) -> None:
         if self.env == "prod":
+            # Production never creates tables (Flyway owns the schema), so a local SQLite file would stay
+            # empty and every sign-up would fail with "no such table". Say so at startup instead.
+            if self.database_url.startswith("sqlite"):
+                raise RuntimeError(
+                    "CT_ENV=prod needs CT_DATABASE_URL pointing at PostgreSQL migrated by Flyway. "
+                    "For a local run, set CT_ENV=dev and CT_COOKIE_SECURE=false in backend/.env"
+                )
             if self.jwt_secret == DEV_SECRET or len(self.jwt_secret) < 32:
                 raise RuntimeError("CT_JWT_SECRET must be a random value of at least 32 characters in production")
             if not self.cookie_secure:
