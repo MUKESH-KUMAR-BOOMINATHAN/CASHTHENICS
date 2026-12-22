@@ -79,14 +79,14 @@ Use **two disposable accounts (A and B)** you control, on a laptop and on a phon
 
 ## Phase 5: backup and restore drill
 
-Run `.\db\backup.ps1` from the repo root. It reads `PG_URL` (direct host) from `db/neon.env`, writes `backups/cashthenics-<date>.dump`, and lists the tables in the dump. Its default `postgres:17` client must match Neon's major version (Neon console); otherwise pass `-PgImage postgres:<version>`.
+Run `.\db\backup.ps1` from the repo root. It reads `PG_URL` (direct host) from `db/neon.env`, writes `backups/cashthenics-<date>.dump`, and lists the tables in the dump. Its default `postgres:18` client (Neon project is Postgres 18.7) must match Neon's major version (Neon console); otherwise pass `-PgImage postgres:<version>`.
 
 `backups/` and `*.dump` are already excluded from Git and Docker builds. Keep copies somewhere outside Neon and Render.
 
 Restore drill, once before inviting users:
 
-1. Start a throwaway local database: `docker run -d --name restore-test -e POSTGRES_PASSWORD=test -p 5433:5432 postgres:17`
-2. Restore: `docker run --rm -v "${PWD}/backups:/backups" postgres:17 pg_restore -d "postgresql://postgres:test@host.docker.internal:5433/postgres" --no-owner /backups/cashthenics-<date>.dump`
+1. Start a throwaway local database: `docker run -d --name restore-test -e POSTGRES_PASSWORD=test -p 5433:5432 postgres:18`
+2. Restore: `docker run --rm -v "${PWD}/backups:/backups" postgres:18 pg_restore -d "postgresql://postgres:test@host.docker.internal:5433/postgres" --no-owner /backups/cashthenics-<date>.dump`
 3. Check that account A's expenses are present and account B is absent (it was deleted).
 4. Remove it: `docker rm -f restore-test`
 
