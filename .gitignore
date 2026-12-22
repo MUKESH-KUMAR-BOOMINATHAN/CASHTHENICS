@@ -31,3 +31,7 @@ db/flyway.conf
 # Database dumps contain real user data
 backups/
 *.dump
+
+# Local marketing material and tool config (not part of the app)
+linkedin/
+.claude/
