@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter } from "react-router-dom";
 import { registerSW } from "virtual:pwa-register";
 import { ApiError, NetworkError } from "./lib/api";
+import { captureInstallPrompt } from "./lib/install";
 import App from "./App";
 import "./index.css";
 
@@ -38,6 +39,9 @@ if ("serviceWorker" in navigator) {
     },
   });
 }
+
+// The browser offers its one-tap install prompt early and only once per load, so listen before React renders.
+captureInstallPrompt();
 
 // Silence unhandled NetworkError rejections from fire-and-forget calls; the UI already shows a banner.
 window.addEventListener("unhandledrejection", (e) => {

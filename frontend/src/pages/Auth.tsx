@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { errorMessage, resendCode, signIn, verifyEmail } from "../lib/api";
 import { Button, ButtonLink, Field, Sheet } from "../components/ui";
+import { InstallNudge } from "../components/InstallHelper";
 import { PrivacyContent } from "./Privacy";
 
 export function Welcome() {
@@ -47,6 +48,7 @@ export function Welcome() {
         <p className="text-center text-xs text-faint">
           Your data stays private. <Link to="/privacy" className="underline">How we handle it</Link>
         </p>
+        <InstallNudge />
       </div>
     </div>
   );

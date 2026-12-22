@@ -6,6 +6,7 @@ import type { Budget, Dashboard, PocketToday } from "../lib/types";
 import { useAddExpense } from "../components/AddExpense";
 import { CategoryBars, DailyBars } from "../components/Charts";
 import { HabitRow } from "../components/HabitRow";
+import { InstallNudge } from "../components/InstallHelper";
 import { Button, ButtonLink, Card, CardTitle, Empty, Progress, Skeleton } from "../components/ui";
 
 export default function Home() {
@@ -49,6 +50,8 @@ function HomeView({ d }: { d: Dashboard }) {
       ) : (
         <WrappedTeaser to={`/wrapped/month/${d.budget.month_start}`} title="Your month so far" sub={`Day ${d.budget.day_of_month} of ${d.budget.days_total} · see your mini Wrapped`} />
       )}
+
+      <InstallNudge />
 
       {!firstRunDone && (
         <Card>

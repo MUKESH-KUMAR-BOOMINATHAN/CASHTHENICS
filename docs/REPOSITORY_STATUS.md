@@ -66,3 +66,10 @@ Hosting decision: stay on the free Render web service + Neon PostgreSQL + Brevo,
 - Render: free web service `cashthenics`, Singapore, from Blueprint at commit ee7b5af. URL https://cashthenics.onrender.com.
 - Live checks: `/api/health` returned `{"status":"ok"}`; `/` returned 200 HTML and `/sw.js` 200; a login for an unknown address returned 401 (database reachable); `/api/expenses` without a session returned 401; `/api/docs` returned 404 in prod; HSTS header present.
 - Not verified yet: Brevo code delivery to a real inbox, the Phase 4 smoke checklist, phones, restore drill.
+
+## In-app install helper — 23 December 2026
+
+- Added: `frontend/src/lib/install.ts` (install-mode detection and the captured `beforeinstallprompt`) and `components/InstallHelper.tsx` (dismissible card on Welcome and Home, permanent card in Settings). See decision 008.
+- Before the change: the live site passed Chromium's install checks (headless and windowed Edge 159: service worker activated, no manifest errors, no installability errors; all icons 200). The Claude browser pane does not support service workers on any site, so it cannot be used to test installing.
+- Verified: frontend 15 tests passed (8 new for detection: Android Chrome, Samsung Internet, Instagram, Facebook and web views, iPhone Safari and Chrome, iPad, desktop); `npm.cmd run build` succeeded. In a local run with Android phone emulation, the Welcome card appeared below the sign-up buttons, its help sheet showed the Android steps, hiding it persisted across a reload, and desktop showed no card.
+- Not verified: the one-tap prompt, iPhone and in-app-browser screens, and "Open in Chrome" on real phones.

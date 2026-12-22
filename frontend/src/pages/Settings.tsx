@@ -8,6 +8,7 @@ import { keys, useMe, useRefreshAll } from "../lib/queries";
 import { ordinal } from "./Onboarding";
 import { useToast } from "../components/Toast";
 import { Button, ButtonLink, Card, CardTitle, Field, PageHeader, Sheet } from "../components/ui";
+import { InstallSettingsCard } from "../components/InstallHelper";
 
 export default function Settings() {
   const { data: me } = useMe();
@@ -36,6 +37,7 @@ export default function Settings() {
       <div className="flex flex-col gap-4 px-4">
         <ProfileCard />
 
+        <InstallSettingsCard />
         <Card>
           <CardTitle>Your data</CardTitle>
           {summary && (
