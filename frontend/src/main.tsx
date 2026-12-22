@@ -1,10 +1,12 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient } from "@tanstack/react-query";
+import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { BrowserRouter } from "react-router-dom";
 import { registerSW } from "virtual:pwa-register";
 import { ApiError, NetworkError } from "./lib/api";
 import { captureInstallPrompt } from "./lib/install";
+import { OFFLINE_CACHE_VERSION, OFFLINE_MAX_AGE, offlinePersister } from "./lib/persist";
 import App from "./App";
 import "./index.css";
 
@@ -15,6 +17,10 @@ const queryClient = new QueryClient({
       refetchOnWindowFocus: true, // coming back to the app shows fresh numbers
       retry: (count, err) => !(err instanceof ApiError && err.status < 500) && count < 2,
       refetchOnReconnect: true, // failed refetches keep the last good data on screen
+      // Never drop unused data from memory, or it would drop out of the offline copy too. This must be
+      // Infinity, not OFFLINE_MAX_AGE: browser timers overflow above ~24.8 days and would fire at once,
+      // discarding every query no screen is showing (found in the offline end-to-end test, 24 Dec 2026).
+      gcTime: Infinity,
     },
   },
 });
@@ -50,10 +56,19 @@ window.addEventListener("unhandledrejection", (e) => {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
+    <PersistQueryClientProvider
+      client={queryClient}
+      persistOptions={{
+        persister: offlinePersister,
+        maxAge: OFFLINE_MAX_AGE,
+        buster: OFFLINE_CACHE_VERSION,
+        // Only real server answers are saved; failed or empty queries are not.
+        dehydrateOptions: { shouldDehydrateQuery: (q) => q.state.status === "success" },
+      }}
+    >
       <BrowserRouter>
         <App />
       </BrowserRouter>
-    </QueryClientProvider>
+    </PersistQueryClientProvider>
   </StrictMode>,
 );

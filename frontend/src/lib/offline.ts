@@ -4,6 +4,7 @@
  * to de-duplicate, so a retry can never create a second copy.
  */
 import { api, ApiError, NetworkError } from "./api";
+import { clearOfflineCopy } from "./persist";
 
 export interface QueuedExpense {
   client_id: string;
@@ -55,6 +56,7 @@ export function clearLocalUserData() {
   } catch {
     /* storage blocked: nothing to clear */
   }
+  void clearOfflineCopy(); // the saved copy of the user's screens (IndexedDB)
   window.dispatchEvent(new Event("ct-queue-changed"));
 }
 

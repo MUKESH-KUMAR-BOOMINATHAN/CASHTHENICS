@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import type { Dashboard, ExpenseList, Goal, HabitSummary, Me, Meta, WrapIndex } from "./types";
 
@@ -38,6 +38,40 @@ export function useExpenses(f: { from?: string; to?: string; category?: string }
     queryKey: keys.expenses(f),
     queryFn: () => api<ExpenseList>(`/expenses?${qs.toString()}`),
   });
+}
+
+/**
+ * Load what the main screens need, so the offline copy on the phone (lib/persist.ts) covers
+ * them even if the user never opened them: Home, Money (this and last budget month, budget,
+ * limits, daily plan), Habits, goals and this month's Wrapped. Uses the same keys and
+ * requests as the screens. Failures are ignored; this is a background top-up.
+ */
+export async function prefetchForOffline(qc: QueryClient) {
+  const get = (queryKey: readonly unknown[], path: string) => qc.prefetchQuery({ queryKey, queryFn: () => api(path) });
+  await Promise.allSettled([
+    get(keys.me, "/me"),
+    get(keys.meta, "/meta"),
+    get(keys.dashboard, "/dashboard"),
+    get(keys.budget, "/budget/current"),
+    get(keys.limits, "/budget/limits"),
+    get(keys.dailyPlan, "/budget/daily-plan"),
+    get(keys.habits, "/habits"),
+    get(keys.goals, "/goals"),
+    get(keys.wrappedIndex, "/wrapped"),
+  ]);
+  const months = qc.getQueryData<WrapIndex>(keys.wrappedIndex)?.months.slice(0, 2) ?? [];
+  await Promise.allSettled(
+    months.flatMap((m) => [
+      // Same key shape as useExpenses({ from, to, category: undefined }) on the Money screen.
+      get(keys.expenses({ from: m.start, to: m.end }), `/expenses?from=${m.start}&to=${m.end}`),
+      get(["wrap", "month", m.start], `/wrapped/month?start=${m.start}`),
+    ]),
+  );
+}
+
+/** When the offline copy was last refreshed from the server (the Home numbers), or null. */
+export function lastSyncedAt(qc: QueryClient): number | null {
+  return qc.getQueryState(keys.dashboard)?.dataUpdatedAt || null;
 }
 
 /** After any money or habit change, refresh everything that shows those numbers. */

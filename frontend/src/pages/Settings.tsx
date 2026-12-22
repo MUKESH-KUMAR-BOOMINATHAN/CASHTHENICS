@@ -4,7 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { clearLocalUserData, flushQueue } from "../lib/offline";
 import { api, downloadFile, errorMessage, setAccessToken, signOut } from "../lib/api";
 import { cleanAmountInput, plural, rupees, shortDate, toNum } from "../lib/format";
-import { keys, useMe, useRefreshAll } from "../lib/queries";
+import { keys, lastSyncedAt, useMe, useRefreshAll } from "../lib/queries";
+import { storageStatus, type StorageStatus } from "../lib/persist";
 import { ordinal } from "./Onboarding";
 import { useToast } from "../components/Toast";
 import { Button, ButtonLink, Card, CardTitle, Field, PageHeader, Sheet } from "../components/ui";
@@ -38,6 +39,8 @@ export default function Settings() {
         <ProfileCard />
 
         <InstallSettingsCard />
+
+        <OfflineCard />
         <Card>
           <CardTitle>Your data</CardTitle>
           {summary && (
@@ -96,6 +99,38 @@ export default function Settings() {
       </div>
       <DeleteSheet open={deleting} onClose={() => setDeleting(false)} />
     </div>
+  );
+}
+
+/** What is kept on this phone for offline use (spec R7), in plain words. */
+function OfflineCard() {
+  const qc = useQueryClient();
+  const [status, setStatus] = useState<StorageStatus | null>(null);
+  useEffect(() => {
+    void storageStatus().then(setStatus);
+  }, []);
+  const synced = lastSyncedAt(qc);
+  const mb = status?.usageBytes != null ? (status.usageBytes / (1024 * 1024)).toFixed(1) : null;
+  return (
+    <Card>
+      <CardTitle>Offline</CardTitle>
+      <p className="text-sm text-muted">
+        A copy of your numbers is kept on this phone, so you can see your month without internet. The real copy stays safe on our server, and signing out removes the
+        copy from this phone.
+      </p>
+      <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+        <dt className="text-muted">Last updated</dt>
+        <dd>{synced ? new Date(synced).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "Not yet"}</dd>
+        <dt className="text-muted">Protected from clean-up</dt>
+        <dd>{status?.persisted == null ? "Unknown" : status.persisted ? "Yes" : "Not yet. Installing the app usually turns this on."}</dd>
+        {mb && (
+          <>
+            <dt className="text-muted">Space used</dt>
+            <dd>{mb} MB</dd>
+          </>
+        )}
+      </dl>
+    </Card>
   );
 }
 

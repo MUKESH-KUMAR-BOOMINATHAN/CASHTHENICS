@@ -1,8 +1,10 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
+import { useIsRestoring, useQueryClient } from "@tanstack/react-query";
 import { onAuthChange, refreshSession } from "./lib/api";
-import { useMe } from "./lib/queries";
+import { keys, prefetchForOffline, useMe } from "./lib/queries";
+import { flushQueue } from "./lib/offline";
+import { clearOfflineCopy, requestPersistentStorage } from "./lib/persist";
 import { AddExpenseProvider } from "./components/AddExpense";
 import { ToastProvider } from "./components/Toast";
 import Layout from "./components/Layout";
@@ -99,7 +101,10 @@ export default function App() {
   useEffect(() => {
     const off = onAuthChange((signedIn) => {
       setAuth(signedIn ? "in" : "out");
-      if (!signedIn) qc.clear(); // never keep one person's numbers in memory after sign-out
+      if (!signedIn) {
+        qc.clear(); // never keep one person's numbers in memory after sign-out or an expired session
+        void clearOfflineCopy(); // ...or in the offline copy on the phone
+      }
     });
     launch();
     return () => {
@@ -118,12 +123,28 @@ export default function App() {
     };
   }, [auth, boot]);
 
+  // Back online after opening with the offline copy: send queued expenses, then refresh every screen.
+  const prevAuth = useRef(auth);
+  useEffect(() => {
+    if (prevAuth.current === "unreachable" && auth === "in") {
+      void flushQueue()
+        .catch(() => 0)
+        .then(() => qc.invalidateQueries());
+    }
+    prevAuth.current = auth;
+  }, [auth, qc]);
+
+  // Without internet, open the normal screens from the copy saved on this phone (spec R7),
+  // as long as one exists. The server stays the real copy; changes wait until reconnecting.
+  const restoring = useIsRestoring();
+  const hasOfflineCopy = !restoring && qc.getQueryData(keys.me) !== undefined;
+
   return (
     <ToastProvider>
-      {auth === "checking" ? (
+      {auth === "checking" || (auth === "unreachable" && restoring) ? (
         <Splash wakingHint />
       ) : auth === "unreachable" ? (
-        <Reconnecting onRetry={boot} />
+        hasOfflineCopy ? <SignedIn offline /> : <Reconnecting onRetry={boot} />
       ) : auth === "out" ? (
         <Routes>
           <Route path="/" element={<Welcome />} />
@@ -139,8 +160,27 @@ export default function App() {
   );
 }
 
-function SignedIn() {
+function SignedIn({ offline = false }: { offline?: boolean }) {
   const { data: me, isLoading, error, refetch } = useMe();
+  const qc = useQueryClient();
+
+  // Online and signed in: keep the offline copy topped up and ask the browser to protect it.
+  useEffect(() => {
+    if (offline) return;
+    void requestPersistentStorage();
+    const topUp = () => {
+      if (navigator.onLine) void prefetchForOffline(qc);
+    };
+    const onVisible = () => document.visibilityState === "visible" && topUp();
+    topUp();
+    window.addEventListener("online", topUp);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("online", topUp);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [offline, qc]);
+
   if (error && !me) return <Reconnecting onRetry={() => void refetch()} />;
   if (isLoading || !me) return <Splash />;
   if (!me.profile.onboarded) return <Onboarding me={me} />;

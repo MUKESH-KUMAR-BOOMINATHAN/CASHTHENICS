@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, cleanAmountInput, friendlyDate, rupees, rupeesShort } from "./format";
+import { addDays, cleanAmountInput, friendlyDate, rupees, rupeesShort, savedAtLabel } from "./format";
 
 describe("rupees", () => {
   it("uses Indian digit grouping", () => {
@@ -38,5 +38,22 @@ describe("dates", () => {
   it("friendly labels", () => {
     expect(friendlyDate("2026-11-24", "2026-11-24")).toBe("Today");
     expect(friendlyDate("2026-11-23", "2026-11-24")).toBe("Yesterday");
+  });
+});
+
+describe("savedAtLabel", () => {
+  const now = new Date(2026, 11, 24, 18, 0);
+  it("is empty when nothing was ever saved", () => {
+    expect(savedAtLabel(null, now)).toBe("");
+  });
+  it("shows only the time for a copy from today", () => {
+    const label = savedAtLabel(new Date(2026, 11, 24, 10, 42).getTime(), now);
+    expect(label.startsWith(" · showing what was saved at ")).toBe(true);
+    expect(label).toMatch(/10:42/);
+  });
+  it("adds the date for an older copy", () => {
+    const label = savedAtLabel(new Date(2026, 11, 22, 9, 5).getTime(), now);
+    expect(label).toMatch(/^ · showing what was saved on 22 Dec, /);
+    expect(label).toMatch(/9:05/);
   });
 });

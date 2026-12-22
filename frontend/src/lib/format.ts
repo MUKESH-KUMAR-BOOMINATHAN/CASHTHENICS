@@ -76,3 +76,12 @@ export function weekdayLetter(iso: string): string {
 export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
+
+/** Offline banner suffix: " · showing what was saved at 10:42", or "on 23 Dec, 10:42" for an older copy. */
+export function savedAtLabel(ts: number | null, now: Date = new Date()): string {
+  if (!ts) return "";
+  const d = new Date(ts);
+  const time = d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+  if (d.toDateString() === now.toDateString()) return ` · showing what was saved at ${time}`;
+  return ` · showing what was saved on ${d.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}, ${time}`;
+}

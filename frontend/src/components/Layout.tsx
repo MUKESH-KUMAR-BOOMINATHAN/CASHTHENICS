@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { isReachable, onReachabilityChange, ping } from "../lib/api";
 import { flushQueue, pending } from "../lib/offline";
-import { useRefreshAll } from "../lib/queries";
+import { lastSyncedAt, useRefreshAll } from "../lib/queries";
+import { savedAtLabel } from "../lib/format";
+import { useQueryClient } from "@tanstack/react-query";
 import { tap } from "../lib/haptics";
 import { useAddExpense } from "./AddExpense";
 import { useToast } from "./Toast";
@@ -50,6 +52,7 @@ export default function Layout() {
   const [queued, setQueued] = useState(pending().length);
   const refreshAll = useRefreshAll();
   const toast = useToast();
+  const qc = useQueryClient();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -109,9 +112,9 @@ export default function Layout() {
       {(!online || !serverOk || queued > 0) && (
         <div role="status" className="safe-top sticky top-0 z-30 bg-warn-soft px-4 py-2 text-center text-sm text-warn">
           {!online
-            ? "You're offline. Expenses you add are kept on this phone."
+            ? `You're offline${savedAtLabel(lastSyncedAt(qc))}. Expenses you add are kept on this phone.`
             : !serverOk
-              ? "Can't reach Cashthenics. Reconnecting… expenses you add are kept on this phone."
+              ? `Can't reach Cashthenics${savedAtLabel(lastSyncedAt(qc))}. Reconnecting… expenses you add are kept on this phone.`
               : `Syncing ${queued} saved expense${queued === 1 ? "" : "s"}…`}
         </div>
       )}

@@ -75,6 +75,7 @@ Effort is a rough estimate (S ≈ a day, M ≈ a few days, L ≈ a week or more)
 ## P1: the roommate request (offline and data access)
 
 ### R7. Full offline reading — L
+**Status: implemented 24 December 2026** (see [repository status](../REPOSITORY_STATUS.md)). Not yet verified on a real phone or iPhone.
 **Gap:** only *adding* an expense works offline. History, totals, budgets, daily plan, habits, goals and charts need internet. Your roommate asked for all of it offline.
 **Must:**
 - Keep a copy of the signed-in user's data on the phone in IndexedDB: expenses for the current and previous budget month at least (full history if storage allows), budget state, daily plan, habits and logs, goals, and profile.
