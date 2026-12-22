@@ -42,3 +42,19 @@ Run on the developer machine (Windows 11, Docker Desktop 4.101.0) against commit
 - Flyway V1 and V2 applied successfully to a local PostgreSQL 17 container via `db/migrate.ps1`; `db/backup.ps1` produced a dump listing all tables.
 - The production image (`CT_ENV=prod`, verification off) on that migrated PostgreSQL passed an API smoke test: two accounts; 2 expenses totalling 200.50; a retried `client_id` did not duplicate; the other account saw 0 expenses; export did not include the other account; deletion needed the password, blocked later sign-in and left the first account intact.
 - Not verified: Neon, Render, Brevo delivery, the screens in a browser, phones, restore drill.
+
+## Daily plan: daily limit and pockets — 2 December 2026
+
+- Added an optional daily limit with a month-end buffer, per-category daily pockets that reset each day without carry-over, a `snacks` category, Flyway `V3__daily_plan.sql`, `GET/PUT /api/budget/daily-plan`, and the Money and Home UI. See [specs/DAILY_PLAN.md](specs/DAILY_PLAN.md) and decision 007.
+- Before the change: backend 47 tests passed; frontend 7 tests passed; build succeeded. A separate, uncommitted scenario run for a ₹40/day snack user (full-month replay, salary day 25 rollover and snapshot, paise sums, category-limit alerts, live API run, tight/over/no-room states) passed 7 of 7.
+- After the change: backend 58 tests passed (11 new); frontend 7 tests passed; `npm.cmd run build` succeeded.
+- Not verified: the new screens in a browser or on a phone, V3 on PostgreSQL or Neon, user feedback.
+
+## Pre-deploy checks for Render + Neon — 22 December 2026
+
+Hosting decision: stay on the free Render web service + Neon PostgreSQL + Brevo, as in [PILOT_LAUNCH_PLAN.md](PILOT_LAUNCH_PLAN.md). Run on the developer machine (Docker 29.10.1) against the working tree that became the next commit.
+- Backend: 58 tests passed. Frontend: 7 tests passed; `npm.cmd run build` succeeded (15 precache entries).
+- Docker: production image built.
+- Flyway V1, V2 and V3 applied successfully to a fresh local PostgreSQL 17.
+- The production image (`CT_ENV=prod`, verification off) on that database passed an 8-check API smoke test: health; default and saved daily plan (limit 300.00, snacks pocket 40.00); a retried `client_id` created one expense; a second account saw the default plan and no expenses. The web app returned HTTP 200.
+- Not verified: Neon, Render, Brevo delivery, the screens in a browser, phones, restore drill.

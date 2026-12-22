@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { clearLocalUserData, flushQueue } from "../lib/offline";
 import { api, downloadFile, errorMessage, setAccessToken, signOut } from "../lib/api";
-import { cleanAmountInput, rupees, shortDate, toNum } from "../lib/format";
+import { cleanAmountInput, plural, rupees, shortDate, toNum } from "../lib/format";
 import { keys, useMe, useRefreshAll } from "../lib/queries";
 import { ordinal } from "./Onboarding";
 import { useToast } from "../components/Toast";
@@ -40,7 +40,8 @@ export default function Settings() {
           <CardTitle>Your data</CardTitle>
           {summary && (
             <p className="mb-4 text-sm text-muted">
-              We store {summary.expenses} expenses, {summary.habits} habits with {summary.habit_checkins} check-ins, and {summary.goals} goals for you. Member since{" "}
+              We store {plural(summary.expenses, "expense")}, {plural(summary.habits, "habit")} with {plural(summary.habit_checkins, "check-in")}, and{" "}
+              {plural(summary.goals, "goal")} for you. Member since{" "}
               {shortDate(summary.member_since.slice(0, 10))}.
             </p>
           )}

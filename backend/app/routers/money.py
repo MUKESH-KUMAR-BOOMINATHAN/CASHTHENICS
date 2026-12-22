@@ -7,8 +7,8 @@ from fastapi import APIRouter, HTTPException, Response
 from sqlalchemy import delete, select
 
 from ..deps import DB, CurrentUser, get_profile, local_date_of, local_today
-from ..models import BudgetAlert, BudgetLimit, BudgetSnapshot, Goal, GoalContribution, Profile, User
-from ..schemas import ContributionIn, GoalIn, GoalPatch, LimitsIn
+from ..models import BudgetAlert, BudgetLimit, BudgetSnapshot, DailyPocket, Goal, GoalContribution, Profile, User
+from ..schemas import ContributionIn, DailyPlanIn, GoalIn, GoalPatch, LimitsIn
 from ..services import budget as B
 
 router = APIRouter(prefix="/api", tags=["money"])
@@ -68,6 +68,40 @@ def set_limits(body: LimitsIn, user: CurrentUser, db: DB) -> dict:
     db.commit()
     B.check_alerts(db, user, profile)
     return {"ok": True}
+
+
+# ---------- daily plan: optional daily limit + daily pockets ----------
+def _daily_plan(db, user: User, profile: Profile) -> dict:
+    rows = db.execute(
+        select(DailyPocket).where(DailyPocket.user_id == user.id).order_by(DailyPocket.position, DailyPocket.id)
+    ).scalars()
+    return {
+        "daily_limit": B.q(profile.daily_limit or B.ZERO),
+        "pockets": [{"category": p.category, "daily_amount": B.q(p.daily_amount)} for p in rows],
+    }
+
+
+@router.get("/budget/daily-plan")
+def get_daily_plan(user: CurrentUser, db: DB) -> dict:
+    return _daily_plan(db, user, get_profile(db, user))
+
+
+@router.put("/budget/daily-plan")
+def set_daily_plan(body: DailyPlanIn, user: CurrentUser, db: DB) -> dict:
+    """Replace the whole daily plan. Never creates expenses; logging stays the user's action."""
+    profile = get_profile(db, user)
+    held = sum((p.daily_amount for p in body.pockets), B.ZERO)
+    if body.daily_limit > 0 and held > body.daily_limit:
+        raise HTTPException(
+            422, f"Your daily pockets add up to ₹{B.q(held)}, more than your daily limit of ₹{B.q(body.daily_limit)}."
+        )
+    profile.daily_limit = body.daily_limit
+    db.execute(delete(DailyPocket).where(DailyPocket.user_id == user.id))
+    db.flush()
+    for i, p in enumerate(body.pockets):
+        db.add(DailyPocket(user_id=user.id, category=p.category, daily_amount=p.daily_amount, position=i))
+    db.commit()
+    return _daily_plan(db, user, profile)
 
 
 @router.post("/alerts/{alert_id}/seen", status_code=204)

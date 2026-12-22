@@ -265,8 +265,19 @@ export function Signup() {
 function Check({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: React.ReactNode }) {
   return (
     <label className="flex min-h-12 cursor-pointer items-center gap-3 text-[15px]">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-6 w-6 shrink-0 accent-[var(--brand)]" />
-      <span>{children}</span>
+      {/* Themed checkbox: native ones render as flat grey squares in dark mode. */}
+      <span className="relative grid h-6 w-6 shrink-0 place-items-center">
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={(e) => onChange(e.target.checked)}
+          className="peer absolute inset-0 m-0 cursor-pointer appearance-none rounded-md border-2 border-muted bg-surface transition-colors checked:border-brand checked:bg-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        />
+        <svg viewBox="0 0 24 24" aria-hidden className="pointer-events-none relative h-4 w-4 text-brand-ink opacity-0 peer-checked:opacity-100">
+          <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </span>
+      <span className="leading-snug">{children}</span>
     </label>
   );
 }

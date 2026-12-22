@@ -44,7 +44,7 @@ export default function Wrapped() {
             <p className="mt-2 text-3xl font-extrabold leading-tight">{featured?.label}</p>
             <p className="mt-1 text-white/90">Your full month, wrapped.</p>
             <span className="mt-5 inline-flex min-h-11 items-center rounded-full bg-white px-5 font-bold text-[#7a2d4f]">▶ Play</span>
-            <span aria-hidden className="absolute -right-4 -top-4 text-[110px] opacity-25">🎁</span>
+            <span aria-hidden className="pointer-events-none absolute -bottom-6 -right-4 text-[110px] leading-none opacity-25">🎁</span>
           </Link>
         )}
 

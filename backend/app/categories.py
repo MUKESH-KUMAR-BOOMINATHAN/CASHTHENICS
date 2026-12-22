@@ -7,6 +7,7 @@ logged as expenses, so they are never counted twice.
 CATEGORIES: list[dict] = [
     {"key": "food_delivery", "label": "Food delivery", "emoji": "🛵"},
     {"key": "mess_extras", "label": "Mess extras", "emoji": "🍛"},
+    {"key": "snacks", "label": "Snacks & chai", "emoji": "☕"},
     {"key": "groceries", "label": "Groceries", "emoji": "🛒"},
     {"key": "travel", "label": "Travel", "emoji": "🛺"},
     {"key": "recharge_bills", "label": "Recharge & bills", "emoji": "📱"},

@@ -12,7 +12,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..models import BudgetAlert, BudgetLimit, BudgetSnapshot, Expense, Profile, User
+from ..models import BudgetAlert, BudgetLimit, BudgetSnapshot, DailyPocket, Expense, Profile, User
 from ..deps import local_date_of, local_today
 
 ZERO = Decimal("0")
@@ -125,6 +125,11 @@ def budget_status(db: Session, user: User, profile: Profile, today: date | None 
     Safe to spend today = (spendable - spent before today) / days left including today,
     minus what was already spent today. This keeps "today" stable during the day
     instead of shrinking with every expense, which feels fairer and is easier to read.
+
+    With a daily limit, today's amount is the lower of that limit and the automatic
+    share; the buffer is what would be left at month end if every remaining day,
+    today included, used the full limit. Pockets earmark part of today's amount for
+    one category and reset each day (docs/specs/DAILY_PLAN.md).
     """
     today = today or local_today(profile)
     plan = current_month(db, user, profile, today)
@@ -135,8 +140,19 @@ def budget_status(db: Session, user: User, profile: Profile, today: date | None 
     days_left = max((plan.end - today).days + 1, 1)
     spendable = plan.spendable
     money_left = q(spendable - spent)
-    daily_allowance = q(max(spendable - spent_before_today, ZERO) / days_left)
+    available = max(spendable - spent_before_today, ZERO)  # for today and every day after it
+    auto_allowance = q(available / days_left)
+    daily_limit = q(profile.daily_limit or ZERO)
+    if daily_limit > 0:
+        # The user's own cap. Money it leaves unused is a month-end buffer, not a bigger tomorrow.
+        daily_allowance = min(daily_limit, auto_allowance)
+        buffer = q(max(available - daily_limit * days_left, ZERO))
+    else:
+        daily_allowance = auto_allowance
+        buffer = q(ZERO)
     left_today = q(daily_allowance - spent_today)
+    pockets = pockets_today(db, user.id, today)
+    pocket_held = q(sum((max(p["left"], ZERO) for p in pockets), ZERO))
 
     if spendable <= 0:
         state = "no_room"  # salary does not cover fixed costs + savings, or salary is 0
@@ -165,9 +181,38 @@ def budget_status(db: Session, user: User, profile: Profile, today: date | None 
         "money_left": money_left,
         "over_by": q(-money_left) if money_left < 0 else ZERO,
         "daily_allowance": daily_allowance,
+        "auto_allowance": auto_allowance,
+        "daily_limit": daily_limit,
+        "buffer": buffer,
         "left_today": left_today,
+        "pockets": pockets,
+        "pocket_held": pocket_held,
+        "free_left_today": q(left_today - pocket_held),
         "state": state,
     }
+
+
+# ---------- daily pockets ----------
+def pockets_today(db: Session, user_id: int, today: date) -> list[dict]:
+    """Each pocket starts every day at its full amount; yesterday's leftover never carries over."""
+    rows = db.execute(
+        select(DailyPocket).where(DailyPocket.user_id == user_id).order_by(DailyPocket.position, DailyPocket.id)
+    ).scalars().all()
+    if not rows:
+        return []
+    spent = totals_by_category(db, user_id, today, today)
+    out = []
+    for p in rows:
+        used = spent.get(p.category, ZERO)
+        out.append(
+            {
+                "category": p.category,
+                "daily_amount": q(p.daily_amount),
+                "spent_today": used,
+                "left": q(p.daily_amount - used),  # negative = over the pocket
+            }
+        )
+    return out
 
 
 # ---------- category limits and one-time alerts ----------

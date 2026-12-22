@@ -10,21 +10,28 @@ import { Button, Chip, Sheet } from "./ui";
 import { useToast } from "./Toast";
 
 interface Ctx {
-  openAdd: (preset?: { category?: string }) => void;
+  openAdd: (preset?: AddPreset) => void;
   openEdit: (e: Expense) => void;
+}
+
+/** Prefill for the add sheet. Nothing is saved until the user taps Save. */
+export interface AddPreset {
+  category?: string;
+  amount?: string;
+  note?: string;
 }
 
 const AddCtx = createContext<Ctx>({ openAdd: () => {}, openEdit: () => {} });
 export const useAddExpense = () => useContext(AddCtx);
 
 export function AddExpenseProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<{ open: boolean; editing?: Expense; category?: string; key: number }>({
+  const [state, setState] = useState<{ open: boolean; editing?: Expense; preset?: AddPreset; key: number }>({
     open: false,
     key: 0,
   });
   const ctx = useMemo<Ctx>(
     () => ({
-      openAdd: (preset) => setState((s) => ({ open: true, category: preset?.category, key: s.key + 1 })),
+      openAdd: (preset) => setState((s) => ({ open: true, preset, key: s.key + 1 })),
       openEdit: (e) => setState((s) => ({ open: true, editing: e, key: s.key + 1 })),
     }),
     [],
@@ -40,7 +47,7 @@ export function AddExpenseProvider({ children }: { children: ReactNode }) {
         <ExpenseForm
           key={state.key}
           editing={state.editing}
-          presetCategory={state.category}
+          preset={state.preset}
           onDone={() => setState((s) => ({ ...s, open: false }))}
         />
       </Sheet>
@@ -50,7 +57,7 @@ export function AddExpenseProvider({ children }: { children: ReactNode }) {
 
 const QUICK = [20, 50, 100, 200, 500];
 
-function ExpenseForm({ editing, presetCategory, onDone }: { editing?: Expense; presetCategory?: string; onDone: () => void }) {
+function ExpenseForm({ editing, preset, onDone }: { editing?: Expense; preset?: AddPreset; onDone: () => void }) {
   const { data: meta } = useMeta();
   const qc = useQueryClient();
   const refreshAll = useRefreshAll();
@@ -58,13 +65,13 @@ function ExpenseForm({ editing, presetCategory, onDone }: { editing?: Expense; p
   const dash = qc.getQueryData<Dashboard>(keys.dashboard);
   const today = dash?.today ?? isoDate(new Date());
 
-  const [amount, setAmount] = useState(editing ? String(toNum(editing.amount)) : "");
+  const [amount, setAmount] = useState(editing ? String(toNum(editing.amount)) : preset?.amount ?? "");
   const [category, setCategory] = useState(
-    editing?.category ?? presetCategory ?? recentCategories()[0] ?? dash?.last_category ?? "",
+    editing?.category ?? preset?.category ?? recentCategories()[0] ?? dash?.last_category ?? "",
   );
   const [date, setDate] = useState(editing?.spent_on ?? today);
-  const [note, setNote] = useState(editing?.note ?? "");
-  const [showNote, setShowNote] = useState(!!editing?.note);
+  const [note, setNote] = useState(editing?.note ?? preset?.note ?? "");
+  const [showNote, setShowNote] = useState(!!(editing?.note ?? preset?.note));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const clientId = useRef(newClientId()); // same id for every retry of this one expense
@@ -188,11 +195,11 @@ function ExpenseForm({ editing, presetCategory, onDone }: { editing?: Expense; p
             placeholder="0"
             value={amount}
             onChange={(e) => setAmount(cleanAmountInput(e.target.value))}
-            className="num w-[7ch] bg-transparent text-center text-5xl font-bold tracking-tight text-ink caret-brand outline-none placeholder:text-faint focus-visible:outline-none"
+            className="num max-w-[calc(100vw-7rem)] bg-transparent text-center text-5xl font-bold tracking-tight text-ink caret-brand outline-none placeholder:text-faint focus-visible:outline-none"
             style={{ width: `${Math.max(2, amount.length + 1)}ch` }}
           />
         </div>
-        <div className="mt-3 flex flex-wrap justify-center gap-2">
+        <div className="mt-3 grid w-full max-w-sm grid-cols-5 gap-1.5">
           {QUICK.map((q) => (
             <button
               key={q}
@@ -201,7 +208,7 @@ function ExpenseForm({ editing, presetCategory, onDone }: { editing?: Expense; p
                 tap();
                 setAmount(String(Math.round((value + q) * 100) / 100));
               }}
-              className="min-h-10 rounded-full bg-surface-2 px-3 text-sm font-semibold text-muted active:bg-line"
+              className="min-h-10 rounded-full bg-surface-2 px-1 text-sm font-semibold text-muted active:bg-line"
             >
               +{q}
             </button>

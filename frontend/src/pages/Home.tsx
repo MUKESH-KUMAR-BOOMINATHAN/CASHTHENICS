@@ -2,7 +2,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { friendlyDate, plural, rupees, shortDate, toNum } from "../lib/format";
 import { useDashboard, useMeta, useRefreshAll } from "../lib/queries";
-import type { Budget, Dashboard } from "../lib/types";
+import type { Budget, Dashboard, PocketToday } from "../lib/types";
 import { useAddExpense } from "../components/AddExpense";
 import { CategoryBars, DailyBars } from "../components/Charts";
 import { HabitRow } from "../components/HabitRow";
@@ -45,7 +45,7 @@ function HomeView({ d }: { d: Dashboard }) {
       <BudgetHero b={d.budget} alerts={d.alerts} />
 
       {d.wrapped_ready ? (
-        <WrappedTeaser to={`/wrapped/month/${d.wrapped_ready}`} title="Your last month, wrapped ✨" sub="Your story is ready. Tap to watch." strong />
+        <WrappedTeaser to={`/wrapped/month/${d.wrapped_ready}`} title="Your last month, wrapped&nbsp;✨" sub="Your story is ready. Tap to watch." strong />
       ) : (
         <WrappedTeaser to={`/wrapped/month/${d.budget.month_start}`} title="Your month so far" sub={`Day ${d.budget.day_of_month} of ${d.budget.days_total} · see your mini Wrapped`} />
       )}
@@ -115,12 +115,12 @@ function HomeView({ d }: { d: Dashboard }) {
           <ul className="flex flex-col gap-4">
             {d.goals.map((g) => (
               <li key={g.id}>
-                <div className="mb-1.5 flex justify-between text-[15px]">
-                  <span>
+                <div className="mb-1.5 flex justify-between gap-3 text-[15px]">
+                  <span className="min-w-0 truncate">
                     <span aria-hidden>{g.emoji} </span>
                     {g.name}
                   </span>
-                  <span className="num text-muted">
+                  <span className="num shrink-0 whitespace-nowrap text-muted">
                     <strong className="text-ink">{rupees(g.saved)}</strong> / {rupees(g.target_amount)}
                   </span>
                 </div>
@@ -140,14 +140,14 @@ function HomeView({ d }: { d: Dashboard }) {
             {d.recent.map((e) => (
               <li key={e.id}>
                 <button onClick={() => openEdit(e)} className="flex min-h-14 w-full items-center gap-3 py-2 text-left active:opacity-70">
-                  <span className="grid h-10 w-10 place-items-center rounded-2xl bg-surface-2 text-xl" aria-hidden>
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-surface-2 text-xl" aria-hidden>
                     {emojiFor(e.category)}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{e.note || meta?.categories.find((c) => c.key === e.category)?.label}</span>
                     <span className="text-sm text-faint">{friendlyDate(e.spent_on, d.today)}</span>
                   </span>
-                  <span className="num font-semibold">{rupees(e.amount)}</span>
+                  <span className="num shrink-0 font-semibold">{rupees(e.amount)}</span>
                 </button>
               </li>
             ))}
@@ -165,6 +165,8 @@ function BudgetHero({ b, alerts }: { b: Budget; alerts: Dashboard["alerts"] }) {
   // Everyday figures in whole rupees: easier to read, and rounding down keeps "safe" truly safe.
   const leftToday = Math.floor(toNum(b.left_today));
   const allowance = Math.floor(toNum(b.daily_allowance));
+  const limit = toNum(b.daily_limit);
+  const held = Math.ceil(toNum(b.pocket_held));
 
   const status = {
     ok: { icon: "🟢", text: "On track", tone: "brand" as const },
@@ -193,16 +195,23 @@ function BudgetHero({ b, alerts }: { b: Budget; alerts: Dashboard["alerts"] }) {
           <p className="num mt-1 text-[44px] font-extrabold leading-none tracking-tight">{rupees(Math.max(leftToday, 0))}</p>
           <p className="mt-2 text-sm opacity-85">
             {leftToday < 0
-              ? `Today is ${rupees(-leftToday)} over its share. No stress — it spreads over the remaining days.`
+              ? limit > 0
+                ? `Today is ${rupees(-leftToday)} over your limit. No stress — it comes out of your buffer first.`
+                : `Today is ${rupees(-leftToday)} over its share. No stress — it spreads over the remaining days.`
               : toNum(b.spent_today) > 0
                 ? `${rupees(Math.round(toNum(b.spent_today)))} spent today out of ${rupees(allowance)}`
-                : `Your daily share is ${rupees(allowance)} for the next ${plural(b.days_left, "day")}`}
+                : limit > 0 && allowance >= Math.floor(limit)
+                  ? `Your daily limit is ${rupees(allowance)}`
+                  : limit > 0
+                    ? `Your limit is ${rupees(Math.floor(limit))}, but the month has ${rupees(allowance)} a day left`
+                    : `Your daily share is ${rupees(allowance)} for the next ${plural(b.days_left, "day")}`}
           </p>
+          {b.pockets.length > 0 && <Pockets pockets={b.pockets} held={held} free={Math.floor(toNum(b.free_left_today))} />}
         </>
       )}
 
       <div className="mt-5 rounded-2xl bg-black/10 p-3.5">
-        <div className="mb-2 flex justify-between text-sm">
+        <div className="mb-2 flex flex-wrap justify-between gap-x-3 text-sm">
           <span>
             <strong className="num">{rupees(b.spent)}</strong> <span className="opacity-80">of {rupees(Math.max(spendable, 0))}</span>
           </span>
@@ -216,6 +225,11 @@ function BudgetHero({ b, alerts }: { b: Budget; alerts: Dashboard["alerts"] }) {
             ? "You've gone past this month's plan. That's useful to know — next month we start fresh."
             : `${rupees(b.money_left)} left for the month`}
         </p>
+        {limit > 0 && b.state !== "over" && (
+          <p className="mt-1 text-sm opacity-85">
+            Buffer: <strong className="num">{rupees(Math.floor(toNum(b.buffer)))}</strong> if you keep to {rupees(Math.floor(limit))} a day
+          </p>
+        )}
       </div>
 
       {alerts.map((a) => (
@@ -239,6 +253,56 @@ function BudgetHero({ b, alerts }: { b: Budget; alerts: Dashboard["alerts"] }) {
   );
 }
 
+/** Daily pockets: a fixed amount per category that starts full every day. */
+function Pockets({ pockets, held, free }: { pockets: PocketToday[]; held: number; free: number }) {
+  const { openAdd } = useAddExpense();
+  const { data: meta } = useMeta();
+  return (
+    <div className="mt-4 flex flex-col gap-2">
+      <ul className="flex flex-col gap-2">
+        {pockets.map((p) => {
+          const c = meta?.categories.find((x) => x.key === p.category);
+          const left = toNum(p.left);
+          const amount = toNum(p.daily_amount);
+          // Prefill what's left of the pocket (or the full amount); the user still taps Save.
+          const prefill = left > 0 ? String(left) : undefined;
+          return (
+            <li key={p.category} className="flex items-center gap-3 rounded-2xl bg-white/15 px-3 py-2">
+              <span className="text-xl" aria-hidden>
+                {c?.emoji ?? "✨"}
+              </span>
+              <span className="min-w-0 flex-1 text-sm">
+                <span className="block truncate font-semibold">{c?.label ?? p.category}</span>
+                <span className="opacity-85">
+                  {left > 0
+                    ? toNum(p.spent_today) > 0
+                      ? `${rupees(left)} left of ${rupees(amount)}`
+                      : `${rupees(amount)} for today`
+                    : left === 0
+                      ? "Used for today"
+                      : `${rupees(-left)} over today's ${rupees(amount)}`}
+                </span>
+              </span>
+              <button
+                onClick={() => openAdd({ category: p.category, amount: prefill })}
+                className="min-h-10 shrink-0 rounded-xl bg-white/20 px-3 text-sm font-semibold active:bg-white/30"
+                aria-label={prefill ? `Log ${rupees(prefill)} for ${c?.label ?? p.category}` : `Log more for ${c?.label ?? p.category}`}
+              >
+                {prefill ? `Log ${rupees(prefill)}` : "Log more"}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {held > 0 && (
+        <p className="text-sm opacity-85">
+          {rupees(held)} kept for pockets · {rupees(Math.max(free, 0))} free for anything else
+        </p>
+      )}
+    </div>
+  );
+}
+
 function WrappedTeaser({ to, title, sub, strong }: { to: string; title: string; sub: string; strong?: boolean }) {
   return (
     <Link
@@ -247,10 +311,10 @@ function WrappedTeaser({ to, title, sub, strong }: { to: string; title: string; 
         strong ? "bg-[linear-gradient(135deg,#f5b942,#ef7d57_55%,#b04a8a)] text-white" : "bg-accent-soft text-ink"
       }`}
     >
-      <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white/25 text-2xl" aria-hidden>
+      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/25 text-2xl" aria-hidden>
         🎁
       </span>
-      <span className="flex-1">
+      <span className="min-w-0 flex-1">
         <span className="block font-bold">{title}</span>
         <span className={`text-sm ${strong ? "text-white/90" : "text-muted"}`}>{sub}</span>
       </span>

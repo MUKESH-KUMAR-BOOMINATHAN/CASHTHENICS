@@ -174,11 +174,11 @@ export default function Onboarding({ me }: { me: Me }) {
       )}
       <div className="mt-6 flex gap-3">
         {step > 0 && (
-          <Button variant="secondary" big onClick={() => setStep(step - 1)}>
+          <Button variant="secondary" big className="shrink-0 !px-5" onClick={() => setStep(step - 1)}>
             Back
           </Button>
         )}
-        <Button big block loading={busy} onClick={() => (last ? finish() : setStep(step + 1))}>
+        <Button big block className="!px-4 whitespace-nowrap" loading={busy} onClick={() => (last ? finish() : setStep(step + 1))}>
           {last ? "Start my month" : "Continue"}
         </Button>
       </div>
@@ -193,7 +193,7 @@ export default function Onboarding({ me }: { me: Me }) {
 
 function Row({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
   return (
-    <div className={`flex justify-between ${strong ? "text-lg font-bold" : ""}`}>
+    <div className={`flex justify-between gap-3 ${strong ? "text-lg font-bold" : ""}`}>
       <dt className={strong ? "" : "text-muted"}>{k}</dt>
       <dd className="num">{v}</dd>
     </div>

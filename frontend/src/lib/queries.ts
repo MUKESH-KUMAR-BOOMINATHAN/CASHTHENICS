@@ -11,6 +11,7 @@ export const keys = {
   goals: ["goals"] as const,
   budget: ["budget"] as const,
   limits: ["limits"] as const,
+  dailyPlan: ["daily-plan"] as const,
   wrappedIndex: ["wrapped"] as const,
 };
 
@@ -48,6 +49,7 @@ export function useRefreshAll() {
       qc.invalidateQueries({ queryKey: ["expenses"] }),
       qc.invalidateQueries({ queryKey: keys.budget }),
       qc.invalidateQueries({ queryKey: keys.limits }),
+      qc.invalidateQueries({ queryKey: keys.dailyPlan }),
       qc.invalidateQueries({ queryKey: keys.habits }),
       qc.invalidateQueries({ queryKey: keys.goals }),
       qc.invalidateQueries({ queryKey: keys.wrappedIndex }),

@@ -24,7 +24,7 @@ export function PrivacyContent() {
   return (
     <div className="flex flex-col gap-6 text-[15px] leading-relaxed">
       <Section title="What we store">
-        Your email, a scrambled (hashed) version of your password, your salary and fixed costs, the expenses, habits, and goals you add, and the
+        Your email, a scrambled (hashed) version of your password, your salary and fixed costs, your daily plan, the expenses, habits, and goals you add, and the
         date you agreed to this policy. Nothing else. We don't read your SMS, contacts, or bank accounts.
       </Section>
       <Section title="Why">

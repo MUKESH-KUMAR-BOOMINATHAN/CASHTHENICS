@@ -14,6 +14,7 @@ Planning baseline: 29 November 2026. Future capabilities described here are not 
 | [Evaluation](EVALUATION.md) | Tests, parser benchmarks, pilot and metrics |
 | [Operations](OPERATIONS.md) | Deployment, monitoring and recovery |
 | [Pilot launch plan](PILOT_LAUNCH_PLAN.md) | Step-by-step deploy, smoke test, backup drill, two-user pilot |
+| [Daily plan](specs/DAILY_PLAN.md) | Daily limit, buffer and daily pockets (implemented 2 Dec 2026) |
 | [Decisions](decisions/README.md) | Chosen direction and open decisions |
 | [Evidence](evidence/README.md) | Authentic lifecycle and Codex evidence |
 | [Repository status](REPOSITORY_STATUS.md) | Actual verification and known gaps |

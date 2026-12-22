@@ -59,6 +59,8 @@ class Profile(Base):
     mess_cost: Mapped[Decimal] = mapped_column(Money, default=Decimal("0"))
     other_fixed: Mapped[Decimal] = mapped_column(Money, default=Decimal("0"))
     savings_target: Mapped[Decimal] = mapped_column(Money, default=Decimal("0"))
+    # Optional cap on the daily amount (0 = off). Edited only via the daily-plan endpoint.
+    daily_limit: Mapped[Decimal] = mapped_column(Money, default=Decimal("0"))
     timezone: Mapped[str] = mapped_column(String(64), default="Asia/Kolkata")
     # Habit day ends at this local hour, so a 1 AM check-in counts for "yesterday".
     day_end_hour: Mapped[int] = mapped_column(Integer, default=4)
@@ -104,6 +106,19 @@ class Expense(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class DailyPocket(Base):
+    """A fixed amount for one category that resets every day and never carries over."""
+
+    __tablename__ = "daily_pockets"
+    __table_args__ = (UniqueConstraint("user_id", "category", name="uq_pocket_category"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    category: Mapped[str] = mapped_column(String(32))
+    daily_amount: Mapped[Decimal] = mapped_column(Money)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class Habit(Base):
@@ -205,6 +220,7 @@ USER_TABLES = [
     BudgetAlert,
     BudgetLimit,
     BudgetSnapshot,
+    DailyPocket,
     Consent,
     RefreshToken,
     Profile,

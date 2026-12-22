@@ -209,3 +209,32 @@ class LimitsIn(BaseModel):
 
 class DeleteAccountIn(BaseModel):
     password: str = Field(max_length=128)
+
+
+# ---------- daily plan ----------
+MAX_POCKETS = 6
+
+
+class PocketIn(BaseModel):
+    category: str
+    daily_amount: PosMoney
+
+    @field_validator("category")
+    @classmethod
+    def known_category(cls, v: str) -> str:
+        if v not in CATEGORY_KEYS:
+            raise ValueError("Pick one of the listed categories")
+        return v
+
+
+class DailyPlanIn(BaseModel):
+    daily_limit: NonNegMoney = Decimal("0")  # 0 = no daily limit
+    pockets: list[PocketIn] = Field(default_factory=list, max_length=MAX_POCKETS)
+
+    @field_validator("pockets")
+    @classmethod
+    def one_pocket_per_category(cls, v: list[PocketIn]) -> list[PocketIn]:
+        cats = [p.category for p in v]
+        if len(cats) != len(set(cats)):
+            raise ValueError("Each category can have only one daily pocket")
+        return v

@@ -66,4 +66,4 @@ Phases 1 to 10 are built, and 37 backend and 7 frontend tests pass. The app was 
 
 ## Deferred
 
-These stay deferred, per the roadmap. AI features (V3 to V5), notifications and bots (V6), Google sign-in, password reset email, recurring expenses, and Play Store wrapping.
+These stay deferred, per the roadmap. AI features (V3 to V5), notifications and bots (V6), Google sign-in, password reset email, recurring expenses, and Play Store wrapping. (The daily limit and daily pockets added on 2 December 2026 don't create expenses; see decision 007.)

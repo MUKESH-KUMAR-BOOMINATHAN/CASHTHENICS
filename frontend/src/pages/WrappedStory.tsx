@@ -50,7 +50,7 @@ const Kicker = ({ children }: { children: ReactNode }) => (
   <p className="text-sm font-bold uppercase tracking-[0.18em] text-white/75">{children}</p>
 );
 const Big = ({ children }: { children: ReactNode }) => (
-  <p className="num mt-3 text-[56px] font-black leading-[1.02] tracking-tight">{children}</p>
+  <p className="num mt-3 text-[clamp(38px,13vw,56px)] font-black leading-[1.05] tracking-tight [overflow-wrap:anywhere]">{children}</p>
 );
 const Lead = ({ children }: { children: ReactNode }) => <p className="mt-4 text-xl font-semibold leading-snug text-white/95">{children}</p>;
 const Small = ({ children }: { children: ReactNode }) => <p className="mt-3 text-base leading-relaxed text-white/80">{children}</p>;
@@ -155,12 +155,12 @@ function Story({ data, onClose }: { data: Wrap; onClose: () => void }) {
               </div>
             ))}
           </div>
-          <div className="mt-3 flex items-center justify-between">
-            <span className="text-sm font-semibold text-white/85">
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <span className="min-w-0 truncate text-sm font-semibold text-white/85">
               Cashthenics · {data.label}
               {!data.complete && " (so far)"}
             </span>
-            <button onClick={onClose} aria-label="Close Wrapped" className="grid h-11 w-11 place-items-center rounded-full bg-black/20 active:bg-black/30">
+            <button onClick={onClose} aria-label="Close Wrapped" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-black/20 active:bg-black/30">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
                 <path d="M6 6l12 12M18 6L6 18" />
               </svg>
@@ -169,8 +169,8 @@ function Story({ data, onClose }: { data: Wrap; onClose: () => void }) {
         </div>
 
         {/* Slide */}
-        <div key={slide.key} className="anim-pop relative z-0 flex flex-1 flex-col justify-center px-7 pb-24 pt-24" aria-live="polite">
-          {slide.body}
+        <div key={slide.key} className="anim-pop relative z-0 flex min-h-0 flex-1 flex-col overflow-y-auto px-7 pb-20 pt-24" aria-live="polite">
+          <div className="my-auto">{slide.body}</div>
         </div>
 
         {/* Tap zones (hidden on the share slide so its buttons work) */}
@@ -218,11 +218,11 @@ function buildSlides(d: Wrap, emoji: (k: string) => string): Slide[] {
     bg: BG.ink,
     body: (
       <>
-        <p className="text-6xl" aria-hidden>
+        <p className="mb-3 text-6xl leading-[1.15]" aria-hidden>
           🎁
         </p>
         <Kicker>{isYear ? "Year in review" : d.complete ? "Monthly Wrapped" : "Mini Wrapped"}</Kicker>
-        <p className="mt-3 text-[42px] font-black leading-[1.05] tracking-tight">
+        <p className="mt-3 text-[clamp(30px,10.5vw,42px)] font-black leading-[1.08] tracking-tight [overflow-wrap:anywhere]">
           {name}this is {period}.
         </p>
         <Small>
@@ -326,7 +326,7 @@ function buildSlides(d: Wrap, emoji: (k: string) => string): Slide[] {
       body: (
         <>
           <Kicker>Biggest single spend</Kicker>
-          <p className="mt-4 text-7xl" aria-hidden>
+          <p className="mt-4 text-7xl leading-[1.15]" aria-hidden>
             {emoji(b.category)}
           </p>
           <Big>{rupees(b.amount)}</Big>
@@ -365,7 +365,7 @@ function buildSlides(d: Wrap, emoji: (k: string) => string): Slide[] {
       body: (
         <>
           <Kicker>Food delivery</Kicker>
-          <p className="mt-4 text-7xl" aria-hidden>
+          <p className="mt-4 text-7xl leading-[1.15]" aria-hidden>
             🛵
           </p>
           <Big>{plural(d.food_delivery.count, "order")}</Big>
@@ -388,7 +388,7 @@ function buildSlides(d: Wrap, emoji: (k: string) => string): Slide[] {
       body: (
         <>
           <Kicker>For family</Kicker>
-          <p className="mt-4 text-7xl" aria-hidden>
+          <p className="mt-4 text-7xl leading-[1.15]" aria-hidden>
             🏠
           </p>
           <Big>{rupees(d.sent_home)}</Big>
@@ -458,10 +458,10 @@ function personalitySlide(d: Wrap): Slide {
     body: (
       <div className="text-center">
         <Kicker>{d.kind === "year" ? "Your year's money personality" : "Your money personality"}</Kicker>
-        <p className="mt-6 text-[96px] leading-none" aria-hidden>
+        <p className="mt-6 text-[clamp(72px,24vw,96px)] leading-[1.15]" aria-hidden>
           {d.personality.emoji}
         </p>
-        <p className="mt-5 text-[40px] font-black leading-tight tracking-tight">{d.personality.title}</p>
+        <p className="mt-4 text-[clamp(30px,10vw,40px)] font-black leading-tight tracking-tight [overflow-wrap:anywhere]">{d.personality.title}</p>
         <Lead>{d.personality.line}</Lead>
       </div>
     ),
@@ -502,7 +502,7 @@ function yearMonthsSlide(d: YearWrap): Slide {
 function Stat({ big, label, note }: { big: string; label: string; note?: string }) {
   return (
     <li>
-      <p className="num text-4xl font-black">{big}</p>
+      <p className="num text-[clamp(28px,9vw,36px)] font-black leading-tight">{big}</p>
       <p className="text-lg font-semibold text-white/90">{label}</p>
       {note && <p className="text-sm text-white/70">{note}</p>}
     </li>
@@ -565,13 +565,13 @@ function ShareSlide({ d, emoji }: { d: Wrap; emoji: (k: string) => string }) {
         style={{ background: BG.party }}
       >
         <div className="flex items-center gap-2 text-sm font-bold text-white/90">
-          <img src="/icon.svg" alt="" width={22} height={22} className="rounded-md" />
+          <img src="/icon.svg" alt="" width={22} height={22} className="shrink-0 rounded-md" />
           Cashthenics Wrapped · {d.label}
         </div>
-        <p className="mt-5 text-5xl" aria-hidden>
+        <p className="mt-5 text-5xl leading-[1.15]" aria-hidden>
           {d.personality.emoji}
         </p>
-        <p className="mt-2 text-[28px] font-black leading-tight">{d.personality.title}</p>
+        <p className="mt-2 text-[28px] font-black leading-tight [overflow-wrap:anywhere]">{d.personality.title}</p>
         <div className="mt-5 grid grid-cols-2 gap-3">
           <ShareStat
             label={showAmounts ? "Spent" : "Of plan used"}
@@ -603,7 +603,7 @@ function ShareSlide({ d, emoji }: { d: Wrap; emoji: (k: string) => string }) {
 function ShareStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-2xl bg-white/15 p-3">
-      <p className="num text-xl font-extrabold">{value}</p>
+      <p className="num truncate text-xl font-extrabold">{value}</p>
       <p className="text-xs text-white/80">{label}</p>
     </div>
   );

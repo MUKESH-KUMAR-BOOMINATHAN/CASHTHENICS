@@ -72,8 +72,8 @@ export function Card({ children, className = "", ...rest }: { children: ReactNod
 export function CardTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="mb-3 flex items-center justify-between gap-2">
-      <h2 className="text-[15px] font-semibold text-ink">{children}</h2>
-      {action}
+      <h2 className="min-w-0 text-[15px] font-semibold text-ink">{children}</h2>
+      {action && <div className="shrink-0">{action}</div>}
     </div>
   );
 }
@@ -236,8 +236,8 @@ export function Sheet({
       >
         <div className="sticky top-0 z-10 flex items-center justify-between bg-bg px-5 pb-2 pt-3">
           <div aria-hidden className="absolute left-1/2 top-2 h-1.5 w-10 -translate-x-1/2 rounded-full bg-line" />
-          <h2 className="pt-3 text-lg font-bold">{title}</h2>
-          <button onClick={onClose} className="mt-2 grid h-11 w-11 place-items-center rounded-full text-muted active:bg-surface-2" aria-label="Close">
+          <h2 className="min-w-0 pt-3 text-lg font-bold leading-snug">{title}</h2>
+          <button onClick={onClose} className="mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted active:bg-surface-2" aria-label="Close">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
@@ -287,7 +287,7 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
         <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
         {subtitle && <p className="truncate text-sm text-muted">{subtitle}</p>}
       </div>
-      {action}
+      {action && <div className="shrink-0">{action}</div>}
     </header>
   );
 }

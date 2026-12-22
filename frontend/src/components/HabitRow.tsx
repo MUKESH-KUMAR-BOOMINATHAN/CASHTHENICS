@@ -89,7 +89,7 @@ export function HabitRow({ habit, day, compact }: { habit: Habit; day: string; c
         </svg>
       </button>
     ) : (
-      <div className="flex shrink-0 items-center gap-1" role="group" aria-label={`${habit.name} amount`}>
+      <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label={`${habit.name} amount`}>
         <button
           onClick={() => {
             tap(6);
@@ -97,11 +97,11 @@ export function HabitRow({ habit, day, compact }: { habit: Habit; day: string; c
           }}
           disabled={!value}
           aria-label={`Less ${habit.unit || habit.name}`}
-          className="grid h-11 w-11 place-items-center rounded-full bg-surface-2 text-xl font-bold text-muted active:bg-line disabled:opacity-40"
+          className="grid h-10 w-10 place-items-center rounded-full bg-surface-2 text-xl font-bold text-muted active:bg-line disabled:opacity-40 min-[380px]:h-11 min-[380px]:w-11"
         >
           −
         </button>
-        <span className={`num min-w-14 text-center text-[15px] font-bold ${done ? "text-brand" : ""}`} aria-live="polite">
+        <span className={`num min-w-11 whitespace-nowrap text-center text-[15px] font-bold ${done ? "text-brand" : ""}`} aria-live="polite">
           {fmt(value ?? 0)}
           <span className="text-xs font-medium text-faint">/{fmt(habit.target)}</span>
         </span>
@@ -111,7 +111,7 @@ export function HabitRow({ habit, day, compact }: { habit: Habit; day: string; c
             setAndSave((value ?? 0) + step(habit), true);
           }}
           aria-label={`More ${habit.unit || habit.name}`}
-          className={`grid h-11 w-11 place-items-center rounded-full text-xl font-bold active:opacity-80 ${
+          className={`grid h-10 w-10 place-items-center rounded-full text-xl font-bold active:opacity-80 min-[380px]:h-11 min-[380px]:w-11 ${
             done ? "bg-brand text-brand-ink" : "bg-brand-soft text-brand"
           }`}
         >
@@ -121,13 +121,13 @@ export function HabitRow({ habit, day, compact }: { habit: Habit; day: string; c
     );
 
   return (
-    <div className={`flex items-center gap-3 ${compact ? "py-2" : "py-3"}`}>
-      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-surface-2 text-2xl" aria-hidden>
+    <div className={`flex items-center gap-2.5 ${compact ? "py-2" : "py-3"}`}>
+      <span className="hidden h-10 w-10 shrink-0 place-items-center rounded-2xl bg-surface-2 text-xl min-[380px]:grid" aria-hidden>
         {habit.icon}
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">{habit.name}</p>
-        <p className="text-sm text-muted">
+        <p className="truncate text-sm text-muted">
           {streak > 0 ? (
             <span>
               <span aria-hidden>🔥 </span>

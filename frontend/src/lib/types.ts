@@ -74,8 +74,31 @@ export interface Budget {
   money_left: Money;
   over_by: Money;
   daily_allowance: Money;
+  /** The share the month allows without a daily limit. */
+  auto_allowance: Money;
+  /** "0.00" when the user has no daily limit. */
+  daily_limit: Money;
+  /** Left at month end if every remaining day uses the full daily limit. */
+  buffer: Money;
   left_today: Money;
+  pockets: PocketToday[];
+  /** Unspent pocket money still earmarked for today. */
+  pocket_held: Money;
+  free_left_today: Money;
   state: BudgetState;
+}
+
+export interface PocketToday {
+  category: string;
+  daily_amount: Money;
+  spent_today: Money;
+  /** Negative when today's spending went past the pocket. */
+  left: Money;
+}
+
+export interface DailyPlan {
+  daily_limit: Money;
+  pockets: { category: string; daily_amount: Money }[];
 }
 
 export interface LimitRow {

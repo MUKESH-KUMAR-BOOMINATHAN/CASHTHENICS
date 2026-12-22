@@ -5,7 +5,7 @@ import { api, errorMessage } from "../lib/api";
 import { cleanAmountInput, friendlyDate, rupees, shortDate, toNum } from "../lib/format";
 import { celebrate } from "../lib/haptics";
 import { keys, useDashboard, useExpenses, useGoals, useMeta, useRefreshAll, useWrappedIndex } from "../lib/queries";
-import type { Budget, Goal, LimitRow } from "../lib/types";
+import type { Budget, DailyPlan, Goal, LimitRow } from "../lib/types";
 import { useAddExpense } from "../components/AddExpense";
 import { useToast } from "../components/Toast";
 import { Button, Card, CardTitle, Chip, Empty, Field, PageHeader, Progress, Segmented, Sheet, Skeleton } from "../components/ui";
@@ -140,7 +140,7 @@ function ExpensesTab() {
                       <span className="block truncate">{e.note || cat(e.category)?.label}</span>
                       {e.note && <span className="text-sm text-faint">{cat(e.category)?.label}</span>}
                     </span>
-                    <span className="num font-semibold">{rupees(e.amount)}</span>
+                    <span className="num shrink-0 font-semibold">{rupees(e.amount)}</span>
                   </button>
                 </li>
               ))}
@@ -158,6 +158,7 @@ function PlanTab({ openGoal }: { openGoal: boolean }) {
   const { data: goals, isLoading } = useGoals();
   const [goalSheet, setGoalSheet] = useState(openGoal);
   const [limitsOpen, setLimitsOpen] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
   const [active, setActive] = useState<Goal | null>(null);
   const { data: meta } = useMeta();
 
@@ -183,6 +184,32 @@ function PlanTab({ openGoal }: { openGoal: boolean }) {
       </Card>
 
       <Card>
+        <CardTitle
+          action={
+            <button onClick={() => setPlanOpen(true)} className="min-h-10 text-sm font-semibold text-brand">
+              {toNum(b.daily_limit) > 0 || b.pockets.length ? "Edit" : "Set up"}
+            </button>
+          }
+        >
+          Daily plan
+        </CardTitle>
+        {toNum(b.daily_limit) === 0 && b.pockets.length === 0 ? (
+          <p className="text-sm text-muted">
+            Optional. Set your own daily limit, and daily pockets like ₹40 for snacks. A pocket starts full every day, and what you don't use never piles up for tomorrow.
+          </p>
+        ) : (
+          <dl className="flex flex-col gap-2 text-[15px]">
+            {toNum(b.daily_limit) > 0 && <Line k="Daily limit" v={rupees(b.daily_limit)} strong />}
+            {b.pockets.map((p) => {
+              const c = meta?.categories.find((x) => x.key === p.category);
+              return <Line key={p.category} k={`${c?.emoji ?? ""} ${c?.label ?? p.category}`} v={`${rupees(p.daily_amount)} a day`} muted />;
+            })}
+            {toNum(b.daily_limit) > 0 && <Line k="Buffer at this pace" v={rupees(Math.floor(toNum(b.buffer)))} />}
+          </dl>
+        )}
+      </Card>
+
+      <Card>
         <CardTitle action={<button onClick={() => setLimitsOpen(true)} className="min-h-10 text-sm font-semibold text-brand">{b.limits.length ? "Edit" : "Set limits"}</button>}>
           Category limits
         </CardTitle>
@@ -194,11 +221,11 @@ function PlanTab({ openGoal }: { openGoal: boolean }) {
               const c = meta?.categories.find((x) => x.key === l.category);
               return (
                 <li key={l.category}>
-                  <div className="mb-1.5 flex justify-between text-[15px]">
-                    <span>
+                  <div className="mb-1.5 flex justify-between gap-3 text-[15px]">
+                    <span className="min-w-0 truncate">
                       {c?.emoji} {c?.label}
                     </span>
-                    <span className="num text-muted">
+                    <span className="num shrink-0 whitespace-nowrap text-muted">
                       <strong className="text-ink">{rupees(l.spent)}</strong> / {rupees(l.limit)}
                     </span>
                   </div>
@@ -220,13 +247,13 @@ function PlanTab({ openGoal }: { openGoal: boolean }) {
           <ul className="flex flex-col gap-2">
             {goals.map((g) => (
               <li key={g.id}>
-                <button onClick={() => setActive(g)} className="w-full rounded-2xl bg-surface-2 p-3.5 text-left active:opacity-80">
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <span className="font-semibold">
+                <button onClick={() => setActive(g)} className="w-full rounded-2xl border border-line bg-surface p-3.5 text-left active:bg-surface-2">
+                  <div className="mb-2 flex items-start justify-between gap-2">
+                    <span className="min-w-0 font-semibold">
                       <span aria-hidden>{g.emoji} </span>
                       {g.name} {g.completed && <span className="ml-1 rounded-full bg-good px-2 py-0.5 text-xs text-white">Done!</span>}
                     </span>
-                    <span className="num text-sm text-muted">{g.pct}%</span>
+                    <span className="num shrink-0 text-sm text-muted">{g.pct}%</span>
                   </div>
                   <Progress value={g.pct} tone={g.completed ? "good" : "accent"} label={`${g.name} progress`} />
                   <p className="mt-2 text-sm text-muted">
@@ -244,15 +271,16 @@ function PlanTab({ openGoal }: { openGoal: boolean }) {
       <NewGoalSheet open={goalSheet} onClose={() => setGoalSheet(false)} />
       <GoalSheet goal={active} onClose={() => setActive(null)} />
       <LimitsSheet open={limitsOpen} onClose={() => setLimitsOpen(false)} />
+      <DailyPlanSheet open={planOpen} onClose={() => setPlanOpen(false)} budget={b} />
     </div>
   );
 }
 
 function Line({ k, v, strong, muted }: { k: string; v: string; strong?: boolean; muted?: boolean }) {
   return (
-    <div className={`flex justify-between ${strong ? "font-bold" : ""}`}>
+    <div className={`flex justify-between gap-3 ${strong ? "font-bold" : ""}`}>
       <dt className={muted ? "text-muted" : ""}>{k}</dt>
-      <dd className={`num ${muted ? "text-muted" : ""}`}>{v}</dd>
+      <dd className={`num whitespace-nowrap ${muted ? "text-muted" : ""}`}>{v}</dd>
     </div>
   );
 }
@@ -390,7 +418,7 @@ function GoalSheet({ goal, onClose }: { goal: Goal | null; onClose: () => void }
         <Field label="Amount" prefix="₹" inputMode="decimal" value={amount} onChange={(e) => setAmount(cleanAmountInput(e.target.value))} placeholder="500" />
         {error && <p role="alert" className="rounded-2xl bg-bad-soft px-4 py-3 text-sm text-bad">{error}</p>}
         <div className="flex gap-3">
-          <Button variant="secondary" disabled={toNum(amount) <= 0 || toNum(goal.saved) <= 0} loading={busy} onClick={() => contribute(-1)}>
+          <Button variant="secondary" big className="shrink-0 whitespace-nowrap" disabled={toNum(amount) <= 0 || toNum(goal.saved) <= 0} loading={busy} onClick={() => contribute(-1)}>
             Take out
           </Button>
           <Button block big variant="accent" disabled={toNum(amount) <= 0} loading={busy} onClick={() => contribute(1)}>
@@ -463,10 +491,10 @@ function LimitsSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
             const sug = data?.suggested[c.key];
             return (
               <li key={c.key} className="flex items-center gap-3">
-                <span className="w-36 shrink-0 text-[15px]">
+                <span className="min-w-0 flex-1 text-[15px] leading-snug">
                   {c.emoji} {c.label}
                 </span>
-                <div className="flex min-h-12 flex-1 items-center rounded-2xl border border-line bg-surface px-3">
+                <div className="flex min-h-12 w-32 shrink-0 items-center rounded-2xl border border-line bg-surface px-3">
                   <span className="text-muted">₹</span>
                   <input
                     aria-label={`${c.label} monthly limit`}
@@ -477,11 +505,14 @@ function LimitsSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
                     className="num w-full bg-transparent px-1 outline-none placeholder:text-faint"
                   />
                 </div>
-                {sug && toNum(sug) > 0 && !values[c.key] && (
-                  <button onClick={() => setValues((v) => ({ ...v, [c.key]: String(toNum(sug)) }))} className="min-h-10 text-xs font-semibold text-brand">
-                    Use
-                  </button>
-                )}
+                {/* Fixed-width slot so every input lines up, with or without a suggestion. */}
+                <span className="w-9 shrink-0">
+                  {sug && toNum(sug) > 0 && !values[c.key] && (
+                    <button onClick={() => setValues((v) => ({ ...v, [c.key]: String(toNum(sug)) }))} className="min-h-10 w-full text-xs font-semibold text-brand">
+                      Use
+                    </button>
+                  )}
+                </span>
               </li>
             );
           })}
@@ -489,6 +520,142 @@ function LimitsSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
       <Button big block className="mt-5" loading={busy} onClick={save}>
         Save limits
       </Button>
+    </Sheet>
+  );
+}
+
+const MAX_POCKETS = 6;
+
+function DailyPlanSheet({ open, onClose, budget }: { open: boolean; onClose: () => void; budget: Budget }) {
+  const { data: meta } = useMeta();
+  const { data } = useQuery({ queryKey: keys.dailyPlan, queryFn: () => api<DailyPlan>("/budget/daily-plan"), enabled: open });
+  const [limit, setLimit] = useState("");
+  const [rows, setRows] = useState<{ category: string; amount: string }[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const refreshAll = useRefreshAll();
+  const toast = useToast();
+
+  useEffect(() => {
+    if (open && data) {
+      setLimit(toNum(data.daily_limit) > 0 ? String(toNum(data.daily_limit)) : "");
+      setRows(data.pockets.map((p) => ({ category: p.category, amount: String(toNum(p.daily_amount)) })));
+      setError("");
+    }
+  }, [open, data]);
+
+  const cats = (meta?.categories ?? []).filter((c) => c.key !== "money_home");
+  const used = new Set(rows.map((r) => r.category));
+  const limitNum = toNum(limit);
+  const pocketSum = rows.reduce((t, r) => t + toNum(r.amount), 0);
+  const spendable = Math.max(toNum(budget.spendable), 0);
+  const monthAtLimit = limitNum * budget.days_total;
+  const tooMuch = limitNum > 0 && pocketSum > limitNum;
+  const incomplete = rows.some((r) => toNum(r.amount) <= 0);
+
+  function addRow() {
+    const next = cats.find((c) => !used.has(c.key) && c.key === "snacks") ?? cats.find((c) => !used.has(c.key));
+    if (next) setRows((r) => [...r, { category: next.key, amount: next.key === "snacks" ? "40" : "" }]);
+  }
+
+  async function save() {
+    setBusy(true);
+    setError("");
+    try {
+      await api("/budget/daily-plan", {
+        method: "PUT",
+        body: { daily_limit: limit || "0", pockets: rows.map((r) => ({ category: r.category, daily_amount: r.amount })) },
+      });
+      await refreshAll();
+      onClose();
+      toast({ message: "Daily plan saved." });
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const limitHint =
+    limitNum <= 0
+      ? `Without a limit, your daily share comes from what's left this month (${rupees(Math.floor(toNum(budget.auto_allowance)))} today).`
+      : monthAtLimit > spendable
+        ? `${rupees(limitNum)} × ${budget.days_total} days is more than your ${rupees(spendable)} free money, so some days you'll see the lower amount the month allows.`
+        : `${rupees(limitNum)} × ${budget.days_total} days = ${rupees(monthAtLimit)} of your ${rupees(spendable)} free money. Whatever you don't use stays as a buffer.`;
+
+  return (
+    <Sheet open={open} onClose={onClose} title="Daily plan">
+      <div className="flex flex-col gap-5">
+        <Field
+          label="Daily limit (optional)"
+          prefix="₹"
+          inputMode="decimal"
+          value={limit}
+          onChange={(e) => setLimit(cleanAmountInput(e.target.value))}
+          placeholder="No limit"
+          hint={limitHint}
+        />
+
+        <div>
+          <p className="mb-1 text-sm font-medium text-muted">Daily pockets</p>
+          <p className="mb-3 text-sm text-faint">
+            A set amount for one kind of spending, like ₹40 for snacks. It starts full every day; unused money doesn't carry over.
+          </p>
+          <ul className="flex flex-col gap-2">
+            {rows.map((r, i) => (
+              <li key={i} className="flex items-center gap-2">
+                <select
+                  aria-label="Pocket category"
+                  value={r.category}
+                  onChange={(e) => setRows((all) => all.map((x, j) => (j === i ? { ...x, category: e.target.value } : x)))}
+                  className="min-h-12 min-w-0 flex-1 rounded-2xl border border-line bg-surface px-3 text-[15px] text-ink"
+                >
+                  {cats
+                    .filter((c) => c.key === r.category || !used.has(c.key))
+                    .map((c) => (
+                      <option key={c.key} value={c.key}>
+                        {c.emoji} {c.label}
+                      </option>
+                    ))}
+                </select>
+                <div className="flex min-h-12 w-28 shrink-0 items-center rounded-2xl border border-line bg-surface px-3">
+                  <span className="text-muted">₹</span>
+                  <input
+                    aria-label="Amount per day"
+                    inputMode="decimal"
+                    value={r.amount}
+                    onChange={(e) => setRows((all) => all.map((x, j) => (j === i ? { ...x, amount: cleanAmountInput(e.target.value) } : x)))}
+                    placeholder="40"
+                    className="num w-full bg-transparent px-1 outline-none placeholder:text-faint"
+                  />
+                </div>
+                <button
+                  onClick={() => setRows((all) => all.filter((_, j) => j !== i))}
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-lg text-muted active:bg-surface-2"
+                  aria-label="Remove pocket"
+                >
+                  ✕
+                </button>
+              </li>
+            ))}
+          </ul>
+          {rows.length < MAX_POCKETS && (
+            <button onClick={addRow} className="mt-2 min-h-11 text-sm font-semibold text-brand">
+              + Add a pocket
+            </button>
+          )}
+          {tooMuch && (
+            <p className="mt-2 text-sm text-bad">
+              Your pockets add up to {rupees(pocketSum)}, more than your {rupees(limitNum)} daily limit.
+            </p>
+          )}
+        </div>
+
+        {error && <p role="alert" className="rounded-2xl bg-bad-soft px-4 py-3 text-sm text-bad">{error}</p>}
+        <Button big block loading={busy} disabled={tooMuch || incomplete} onClick={save}>
+          Save daily plan
+        </Button>
+      </div>
     </Sheet>
   );
 }
