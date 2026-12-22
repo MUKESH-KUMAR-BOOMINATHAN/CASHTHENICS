@@ -74,3 +74,10 @@ Hosting decision: stay on the free Render web service + Neon PostgreSQL + Brevo,
 - Verified: frontend 15 tests passed (8 new for detection: Android Chrome, Samsung Internet, Instagram, Facebook and web views, iPhone Safari and Chrome, iPad, desktop); `npm.cmd run build` succeeded. In a local run with Android phone emulation, the Welcome card appeared below the sign-up buttons, its help sheet showed the Android steps, hiding it persisted across a reload, and desktop showed no card.
 - Not verified: the one-tap prompt, iPhone and in-app-browser screens, and "Open in Chrome" on real phones.
 - 24 December 2026: installed on a real Android phone from the live site. The phone's own security scan listed Cashthenics as "From Google Play Store" (Chrome's WebAPK) and "secure to use". Still not verified on an iPhone or inside an in-app browser.
+
+## Launch while the free server is asleep — 24 December 2026
+
+- Problem (founder report): the installed app showed "can't reach Cashthenics" on the first open and worked on the second. Cause: after ~15 idle minutes Render's free service sleeps and needs 30–60 s to wake, but the launch session check gave up after 10 s.
+- Change: at launch the session check waits up to 60 s and quietly retries 502/503 answers every 2 s while online; after 4 s the splash says "Waking up Cashthenics…". The reconnecting screen now appears only if the server is still unreachable after a minute (or the phone is offline).
+- Verified: frontend 15 tests passed; build succeeded. A local proxy that answered 503 to every API call for the first 20 s: the app retried every 2 s, showed the waking message, and opened the Welcome screen at 20.2 s with no error screen.
+- Not verified: a real Render cold start on a phone.

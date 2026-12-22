@@ -94,10 +94,13 @@ export function hasToken(): boolean {
   return accessToken !== null;
 }
 
-/** Renew the session from the refresh cookie. Concurrent callers share one request. */
-export function refreshSession(): Promise<RefreshResult> {
+/**
+ * Renew the session from the refresh cookie. Concurrent callers share one request.
+ * At app launch pass a long timeout: a free-plan server that has been idle can take up to a minute to wake.
+ */
+export function refreshSession(timeoutMs = 10000): Promise<RefreshResult> {
   if (!refreshing) {
-    refreshing = fetchWithTimeout("/api/auth/refresh", { method: "POST", credentials: "same-origin", cache: "no-store" }, 10000)
+    refreshing = fetchWithTimeout("/api/auth/refresh", { method: "POST", credentials: "same-origin", cache: "no-store" }, timeoutMs)
       .then(async (r): Promise<RefreshResult> => {
         if (isUnreachableStatus(r.status) || r.status >= 500) {
           setReachable(false);

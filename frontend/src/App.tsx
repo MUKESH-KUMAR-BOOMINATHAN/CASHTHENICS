@@ -18,16 +18,32 @@ const Wrapped = lazy(() => import("./pages/Wrapped"));
 const WrappedStory = lazy(() => import("./pages/WrappedStory"));
 const Settings = lazy(() => import("./pages/Settings"));
 
-function Splash() {
+/** Launch screen. If loading takes more than a few seconds, explain why instead of looking stuck. */
+function Splash({ wakingHint = false }: { wakingHint?: boolean }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!wakingHint) return;
+    const t = window.setTimeout(() => setSlow(true), 4000);
+    return () => window.clearTimeout(t);
+  }, [wakingHint]);
   return (
-    <div className="grid min-h-dvh place-items-center text-brand">
+    <div className="mx-auto grid min-h-dvh max-w-md place-items-center px-8 text-center text-brand">
       <div className="flex flex-col items-center gap-3">
         <img src="/icon.svg" alt="" width={56} height={56} className="rounded-2xl" />
         <Spinner />
+        {slow && (
+          <div role="status" className="mt-2 text-ink">
+            <p className="font-semibold">Waking up Cashthenics…</p>
+            <p className="mt-1 text-sm text-muted">After a quiet spell this can take up to a minute. Thanks for waiting.</p>
+          </div>
+        )}
       </div>
     </div>
   );
 }
+
+/** How long the first session check may take at launch: covers a free-plan server waking from sleep. */
+const LAUNCH_TIMEOUT_MS = 60_000;
 
 /** Shown when the server can't be reached at launch. Retries by itself; never signs the user out. */
 function Reconnecting({ onRetry }: { onRetry: () => void }) {
@@ -61,21 +77,35 @@ export default function App() {
   const [auth, setAuth] = useState<"checking" | "in" | "out" | "unreachable">("checking");
   const qc = useQueryClient();
 
-  const boot = useCallback(async () => {
-    const result = await refreshSession();
+  const settle = useCallback((result: Awaited<ReturnType<typeof refreshSession>>) => {
     setAuth(result === "ok" ? "in" : result === "signed_out" ? "out" : "unreachable");
   }, []);
+
+  // One quick attempt: used by the reconnecting screen's own retries.
+  const boot = useCallback(async () => settle(await refreshSession()), [settle]);
+
+  // At launch, a sleeping server may hold the request or answer 502/503 while it wakes.
+  // Keep trying quietly (behind the "waking up" splash) for up to a minute before showing an error.
+  const launch = useCallback(async () => {
+    const deadline = Date.now() + LAUNCH_TIMEOUT_MS;
+    let result = await refreshSession(LAUNCH_TIMEOUT_MS);
+    while (result === "unreachable" && navigator.onLine && deadline - Date.now() > 3000) {
+      await new Promise((r) => setTimeout(r, 2000));
+      result = await refreshSession(deadline - Date.now());
+    }
+    settle(result);
+  }, [settle]);
 
   useEffect(() => {
     const off = onAuthChange((signedIn) => {
       setAuth(signedIn ? "in" : "out");
       if (!signedIn) qc.clear(); // never keep one person's numbers in memory after sign-out
     });
-    boot();
+    launch();
     return () => {
       off();
     };
-  }, [qc, boot]);
+  }, [qc, launch]);
 
   // While unreachable at launch: retry every 5 seconds and whenever the phone comes back online.
   useEffect(() => {
@@ -91,7 +121,7 @@ export default function App() {
   return (
     <ToastProvider>
       {auth === "checking" ? (
-        <Splash />
+        <Splash wakingHint />
       ) : auth === "unreachable" ? (
         <Reconnecting onRetry={boot} />
       ) : auth === "out" ? (
