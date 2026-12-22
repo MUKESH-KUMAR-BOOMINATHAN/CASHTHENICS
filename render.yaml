@@ -4,6 +4,7 @@ services:
     name: cashthenics
     runtime: docker
     plan: free
+    region: singapore         # keep next to the Neon database (AWS ap-southeast-1) for low latency from India
     healthCheckPath: /api/health
     envVars:
       - key: CT_ENV

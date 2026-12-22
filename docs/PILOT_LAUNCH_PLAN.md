@@ -44,7 +44,7 @@ Do these yourself in each provider's website. Never paste keys into chat, Git or
 1. Copy `db/neon.env.example` to `db/neon.env` (git- and docker-ignored) and fill in the **direct** host, user and password.
 2. From the repo root in PowerShell: `.\db\migrate.ps1` (runs `migrate`, then `info`).
 
-**Done when:** `info` shows V1 and V2 as Success. The script and both migrations were tested on a local PostgreSQL 17 on 1 December 2026; any error against Neon stops the launch.
+**Done when:** `info` shows V1, V2 and V3 as Success. The script and both migrations were tested on a local PostgreSQL 17 on 1 December 2026; any error against Neon stops the launch.
 
 ## Phase 3: deploy on Render
 
