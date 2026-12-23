@@ -68,6 +68,7 @@ export interface Budget {
   mess_cost: Money;
   other_fixed: Money;
   savings_target: Money;
+  savings_reserved: Money;
   spendable: Money;
   spent: Money;
   spent_today: Money;

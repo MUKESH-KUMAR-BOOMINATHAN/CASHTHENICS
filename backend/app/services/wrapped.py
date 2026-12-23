@@ -172,7 +172,7 @@ def month_wrap(db: Session, user: User, profile: Profile, start: date | None) ->
         snap = db.execute(
             select(BudgetSnapshot).where(BudgetSnapshot.user_id == user.id, BudgetSnapshot.month_start == start)
         ).scalar_one()
-        plan = B.MonthPlan(snap.month_start, snap.month_end, snap.salary, snap.fixed, snap.savings_target)
+        plan = B.snapshot_plan(db, snap)
     else:
         plan = B.current_month(db, user, profile)
 
@@ -206,7 +206,7 @@ def month_wrap(db: Session, user: User, profile: Profile, start: date | None) ->
         "savings_target": plan.savings_target,
         "spendable": spendable,
         "under_by": B.q(spendable - s["spent"]),
-        "within_plan": spendable <= 0 or s["spent"] <= spendable,
+        "within_plan": s["spent"] <= spendable,
         "used_pct": _pct(s["spent"], spendable),
         **s,
         "previous": previous,
@@ -232,13 +232,13 @@ def year_wrap(db: Session, user: User, profile: Profile, year: int) -> dict:
             snap = db.execute(
                 select(BudgetSnapshot).where(BudgetSnapshot.user_id == user.id, BudgetSnapshot.month_start == m["start"])
             ).scalar_one()
-            spendable = B.q(snap.salary - snap.fixed - snap.savings_target)
+            spendable = B.snapshot_plan(db, snap).spendable
             spent = snap.spent
         else:
             plan = B.current_month(db, user, profile)
             spendable = plan.spendable
             spent = B.spent_between(db, user.id, plan.start, plan.end)
-        total_spendable += max(spendable, ZERO)
+        total_spendable += spendable
         month_rows.append(
             {
                 "label": m["start"].strftime("%b"),
@@ -246,7 +246,7 @@ def year_wrap(db: Session, user: User, profile: Profile, year: int) -> dict:
                 "spent": spent,
                 "spendable": spendable,
                 "under_by": B.q(spendable - spent),
-                "within_plan": spendable <= 0 or spent <= spendable,
+                "within_plan": spent <= spendable,
                 "complete": m["complete"],
             }
         )
@@ -269,7 +269,7 @@ def year_wrap(db: Session, user: User, profile: Profile, year: int) -> dict:
         "months_tracked": len(month_rows),
         "months_within_plan": sum(1 for r in month_rows if r["within_plan"] and r["spent"] > 0),
         "spendable": B.q(total_spendable),
-        "under_by": B.q(total_spendable - s["spent"]) if total_spendable > 0 else ZERO,
+        "under_by": B.q(total_spendable - s["spent"]),
         "biggest_month": biggest_month,
         "best_month": best_month,
         **s,

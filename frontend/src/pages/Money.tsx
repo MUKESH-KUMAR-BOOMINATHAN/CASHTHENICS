@@ -172,7 +172,7 @@ function PlanTab({ openGoal }: { openGoal: boolean }) {
           {toNum(b.rent) > 0 && <Line k="Rent" v={`− ${rupees(b.rent)}`} muted />}
           {toNum(b.mess_cost) > 0 && <Line k="Mess" v={`− ${rupees(b.mess_cost)}`} muted />}
           {toNum(b.other_fixed) > 0 && <Line k="Other fixed" v={`− ${rupees(b.other_fixed)}`} muted />}
-          <Line k="Savings" v={`− ${rupees(b.savings_target)}`} muted />
+          <Line k="Reserved for savings" v={`− ${rupees(b.savings_reserved)}`} muted />
           <div className="border-t border-line" />
           <Line k="Free to spend" v={rupees(Math.max(toNum(b.spendable), 0))} strong />
           <Line k="Spent so far" v={rupees(b.spent)} />
@@ -425,7 +425,7 @@ function GoalSheet({ goal, onClose }: { goal: Goal | null; onClose: () => void }
             Add to goal
           </Button>
         </div>
-        <p className="text-xs text-faint">Goal money comes out of your monthly savings, not your spending budget.</p>
+        <p className="text-xs text-faint">Your savings target is already reserved. Saving more reduces what’s left to spend.</p>
         {goal.contributions.length > 0 && (
           <div>
             <p className="mb-1 text-sm font-medium text-muted">History</p>

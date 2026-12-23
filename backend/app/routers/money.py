@@ -33,7 +33,7 @@ def budget_history(user: CurrentUser, db: DB) -> list[dict]:
         {
             "month_start": s.month_start,
             "month_end": s.month_end,
-            "spendable": B.q(s.salary - s.fixed - s.savings_target),
+            "spendable": B.snapshot_plan(db, s).spendable,
             "spent": s.spent,
         }
         for s in snaps
@@ -203,12 +203,18 @@ def delete_goal(goal_id: int, user: CurrentUser, db: DB) -> Response:
 
 @router.post("/goals/{goal_id}/contributions", status_code=201)
 def add_contribution(goal_id: int, body: ContributionIn, user: CurrentUser, db: DB) -> dict:
-    profile = get_profile(db, user)
+    # Serialize contributions across all of this user's goals on PostgreSQL.
+    profile = db.execute(select(Profile).where(Profile.user_id == user.id).with_for_update()).scalar_one()
     g = _own_goal(db, user.id, goal_id)
     today = local_today(profile)
     saved = sum((c.amount for c in db.execute(select(GoalContribution).where(GoalContribution.goal_id == g.id)).scalars()), B.ZERO)
     if saved + body.amount < 0:
         raise HTTPException(422, "You can't take out more than you've saved in this goal.")
+    if body.amount > 0:
+        plan = B.current_month(db, user, profile, today)
+        available = plan.available_to_save(B.spent_between(db, user.id, plan.start, plan.end))
+        if body.amount > available:
+            raise HTTPException(422, f"Only ₹{available:.2f} is available to save this salary cycle.")
     db.add(GoalContribution(goal_id=g.id, user_id=user.id, amount=body.amount, contributed_on=today))
     db.flush()
     if saved + body.amount >= g.target_amount and g.completed_at is None:

@@ -12,7 +12,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..models import BudgetAlert, BudgetLimit, BudgetSnapshot, DailyPocket, Expense, Profile, User
+from ..models import BudgetAlert, BudgetLimit, BudgetSnapshot, DailyPocket, Expense, GoalContribution, Profile, User
 from ..deps import local_date_of, local_today
 
 ZERO = Decimal("0")
@@ -96,10 +96,28 @@ class MonthPlan:
     salary: Decimal
     fixed: Decimal
     savings_target: Decimal
+    contributed: Decimal = ZERO
 
     @property
     def spendable(self) -> Decimal:
-        return q(self.salary - self.fixed - self.savings_target)
+        return q(self.salary - self.fixed - max(self.savings_target, self.contributed))
+
+    def available_to_save(self, spent: Decimal) -> Decimal:
+        return q(max(ZERO, self.salary - self.fixed - spent - self.contributed))
+
+
+def cycle_plan(db, user_id, start, end, salary, fixed, target) -> MonthPlan:
+    net = db.scalar(select(func.sum(GoalContribution.amount)).where(
+        GoalContribution.user_id == user_id,
+        GoalContribution.contributed_on.between(start, end),
+    )) or ZERO
+    # Withdrawing earlier months' savings doesn't create salary this month.
+    return MonthPlan(start, end, q(salary), q(fixed), q(target), max(ZERO, q(net)))
+
+
+def snapshot_plan(db, snap) -> MonthPlan:
+    return cycle_plan(db, snap.user_id, snap.month_start, snap.month_end,
+                      snap.salary, snap.fixed, snap.savings_target)
 
 
 def current_month(db: Session, user: User, profile: Profile, today: date | None = None) -> MonthPlan:
@@ -116,7 +134,7 @@ def current_month(db: Session, user: User, profile: Profile, today: date | None 
         start = min(last + timedelta(days=1), today)
         if end < start:
             end = start
-    return MonthPlan(start, end, q(profile.monthly_salary), fixed_costs(profile), q(profile.savings_target))
+    return cycle_plan(db, user.id, start, end, profile.monthly_salary, fixed_costs(profile), profile.savings_target)
 
 
 def budget_status(db: Session, user: User, profile: Profile, today: date | None = None) -> dict:
@@ -175,6 +193,7 @@ def budget_status(db: Session, user: User, profile: Profile, today: date | None 
         "mess_cost": q(profile.mess_cost),
         "other_fixed": q(profile.other_fixed),
         "savings_target": plan.savings_target,
+        "savings_reserved": max(plan.savings_target, plan.contributed),
         "spendable": spendable,
         "spent": spent,
         "spent_today": spent_today,
