@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage } from "../lib/api";
-import { cleanAmountInput, rupees, toNum } from "../lib/format";
+import { cleanAmountInput, rupees, shortDate, toNum } from "../lib/format";
 import { keys } from "../lib/queries";
 import type { Me } from "../lib/types";
 import { Button, Chip, Field } from "../components/ui";
 import { celebrate } from "../lib/haptics";
 
-/** Three short steps to a first budget, under 3 minutes (spec 01). */
+type Cycle = { start: string; end: string; today: string };
 export default function Onboarding({ me }: { me: Me }) {
   const qc = useQueryClient();
   const p = me.profile;
@@ -22,15 +22,36 @@ export default function Onboarding({ me }: { me: Me }) {
   const [savings, setSavings] = useState(z(p.savings_target));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [cycle, setCycle] = useState<Cycle>();
+  const [mode, setMode] = useState<"spent" | "balance" | "skip">();
+  const [amount, setAmount] = useState("");
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata";
 
   const fixed = toNum(rent) + toNum(mess) + toNum(other);
   const spendable = toNum(salary) - fixed - toNum(savings);
-  const perDay = spendable > 0 ? spendable / 30 : 0;
-
-  async function finish() {
+  async function advance() {
+    if (step < 2) {
+      setStep(step + 1);
+      return;
+    }
     setBusy(true);
     setError("");
     try {
+      if (step === 2) {
+        const dates = await api<Cycle>("/me/budget-preview", {
+          method: "POST", body: { salary_day: salaryDay, timezone },
+        });
+        if (dates.start !== dates.today) {
+          if (cycle?.start !== dates.start) {
+            setMode(undefined);
+            setAmount("");
+          }
+          setCycle(dates);
+          setStep(3);
+          setBusy(false);
+          return;
+        }
+      }
       await api("/me/profile", {
         method: "PUT",
         body: {
@@ -41,7 +62,9 @@ export default function Onboarding({ me }: { me: Me }) {
           mess_cost: mess || "0",
           other_fixed: other || "0",
           savings_target: savings || "0",
-          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata",
+          timezone,
+          opening: step === 3 && mode && mode !== "skip"
+            ? { mode, amount, cycle_start: cycle?.start } : null,
           day_end_hour: 4,
           onboarded: true,
         },
@@ -143,7 +166,7 @@ export default function Onboarding({ me }: { me: Me }) {
               {toNum(salary) === 0
                 ? "No salary entered yet. You can still track spending, and add it later in Settings."
                 : spendable > 0
-                  ? `That's about ${rupees(Math.floor(perDay))} a day. Very doable.`
+                  ? "This is your full salary-cycle budget before any spending."
                   : "Your fixed costs and savings are more than your salary. Try a smaller savings target for now — you can change it any time."}
             </p>
           </div>
@@ -152,8 +175,37 @@ export default function Onboarding({ me }: { me: Me }) {
     },
   ];
 
+  if (cycle) steps.push({
+    title: "Where are you starting?",
+    sub: `Your cycle runs from ${shortDate(cycle.start)} to ${shortDate(cycle.end)}. Choose one way to start today.`,
+    body: (
+      <>
+        <div className="grid gap-2">
+          {([["spent", "I know how much I’ve spent"], ["balance", "I know what’s left to spend"],
+             ["skip", "Start with the full budget"]] as const).map(([value, label]) => (
+            <label key={value} className={`flex min-h-14 items-center gap-3 rounded-2xl border px-4 py-3 ${mode === value ? "border-brand bg-brand-soft" : "border-line"}`}>
+              <input type="radio" name="opening" checked={mode === value} disabled={busy}
+                onChange={() => { setMode(value); setAmount(""); setError(""); }} />
+              {label}
+            </label>
+          ))}
+        </div>
+        {mode && mode !== "skip" && (
+          <Field prefix="₹" inputMode="decimal" value={amount} placeholder="0" disabled={busy}
+            label={mode === "spent" ? `Total spent since ${shortDate(cycle.start)}` : "Available balance"}
+            hint={mode === "spent"
+              ? "Enter one total for earlier purchases. Exclude rent, mess, other fixed costs and savings."
+              : "Enter what you can spend after setting aside fixed costs and savings. We won’t deduct them again."}
+            onChange={money(setAmount)} />
+        )}
+        {mode && <p className="text-sm text-muted">{mode === "skip"
+          ? "Use this if you haven’t spent anything yet or plan to log each purchase yourself."
+          : "This applies only until payday. Don’t log purchases already included in this amount again."}</p>}
+      </>
+    ),
+  });
   const s = steps[step];
-  const last = step === steps.length - 1;
+  const last = step === 3;
 
   return (
     <div className="safe-top safe-bottom mx-auto flex min-h-dvh max-w-md flex-col px-6 pb-6">
@@ -174,15 +226,16 @@ export default function Onboarding({ me }: { me: Me }) {
       )}
       <div className="mt-6 flex gap-3">
         {step > 0 && (
-          <Button variant="secondary" big className="shrink-0 !px-5" onClick={() => setStep(step - 1)}>
+          <Button variant="secondary" big disabled={busy} className="shrink-0 !px-5" onClick={() => { setError(""); setStep(step - 1); }}>
             Back
           </Button>
         )}
-        <Button big block className="!px-4 whitespace-nowrap" loading={busy} onClick={() => (last ? finish() : setStep(step + 1))}>
+        <Button big block className="!px-4 whitespace-nowrap" loading={busy} onClick={advance}
+          disabled={last && (!mode || (mode !== "skip" && !/^[0-9]+(\.[0-9]{0,2})?$/.test(amount)))}>
           {last ? "Start my month" : "Continue"}
         </Button>
       </div>
-      {!last && (
+      {step < 2 && (
         <button onClick={() => setStep(step + 1)} className="mt-3 min-h-11 text-sm font-semibold text-muted">
           Skip for now
         </button>

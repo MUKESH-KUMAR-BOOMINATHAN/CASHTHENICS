@@ -88,6 +88,16 @@ class Consent(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class BudgetOpening(Base):
+    """One initial reconciliation per account, separate from itemized transactions."""
+    __tablename__ = "budget_openings"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    started_on: Mapped[date] = mapped_column(Date)
+    mode: Mapped[str] = mapped_column(String(12))
+    amount: Mapped[Decimal] = mapped_column(Money)
+    adjustment: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+
+
 class Credit(Base):
     __tablename__ = "credits"
     __table_args__ = (
@@ -227,6 +237,7 @@ class BudgetSnapshot(Base):
 
 # Order matters for account deletion: children first.
 USER_TABLES = [
+    BudgetOpening,
     Credit,
     HabitLog,
     Habit,

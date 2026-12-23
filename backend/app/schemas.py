@@ -55,7 +55,14 @@ class TokenOut(BaseModel):
 
 
 # ---------- profile ----------
+class OpeningIn(BaseModel):
+    mode: Literal["spent", "balance"]
+    amount: NonNegMoney
+    cycle_start: date
+
+
 class ProfileIn(BaseModel):
+    opening: OpeningIn | None = None
     display_name: str = Field(default="", max_length=40)
     monthly_salary: NonNegMoney = Decimal("0")
     salary_day: int = Field(default=1, ge=1, le=31)

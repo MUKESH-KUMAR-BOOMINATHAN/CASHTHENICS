@@ -64,6 +64,8 @@ export interface Budget {
   day_of_month: number;
   salary: Money;
   credits: Money;
+  opening_mode: "spent" | "balance" | null;
+  opening_adjustment: Money;
   fixed: Money;
   rent: Money;
   mess_cost: Money;

@@ -12,7 +12,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..models import BudgetAlert, BudgetLimit, BudgetSnapshot, Credit, DailyPocket, Expense, GoalContribution, Profile, User
+from ..models import BudgetAlert, BudgetLimit, BudgetOpening, BudgetSnapshot, Credit, DailyPocket, Expense, GoalContribution, Profile, User
 from ..deps import local_date_of, local_today
 
 ZERO = Decimal("0")
@@ -98,13 +98,23 @@ class MonthPlan:
     savings_target: Decimal
     contributed: Decimal = ZERO
     credits: Decimal = ZERO
+    opening_adjustment: Decimal = ZERO
+    opening_mode: str | None = None
 
     @property
     def spendable(self) -> Decimal:
-        return q(self.salary + self.credits - self.fixed - max(self.savings_target, self.contributed))
+        return q(self.salary + self.credits + self.opening_adjustment - self.fixed - max(self.savings_target, self.contributed))
 
     def available_to_save(self, spent: Decimal) -> Decimal:
-        return q(max(ZERO, self.salary + self.credits - self.fixed - spent - self.contributed))
+        return q(max(ZERO, self.salary + self.credits + self.opening_adjustment - self.fixed - spent - self.contributed))
+
+
+def initial_adjustment(profile: Profile, mode: str, amount: Decimal) -> Decimal:
+    if mode == "spent":
+        return q(-amount)
+    # Balance is already net of the user's fixed costs and savings reserve.
+    planned = profile.monthly_salary - fixed_costs(profile) - profile.savings_target
+    return q(amount - planned)
 
 
 def cycle_plan(db, user_id, start, end, salary, fixed, target) -> MonthPlan:
@@ -116,7 +126,12 @@ def cycle_plan(db, user_id, start, end, salary, fixed, target) -> MonthPlan:
     credits = db.scalar(select(func.sum(Credit.amount)).where(
         Credit.user_id == user_id, Credit.deleted_at.is_(None), Credit.received_on.between(start, end),
     )) or ZERO
-    return MonthPlan(start, end, q(salary), q(fixed), q(target), max(ZERO, q(net)), q(credits))
+    plan = MonthPlan(start, end, q(salary), q(fixed), q(target), max(ZERO, q(net)), q(credits))
+    opening = db.get(BudgetOpening, user_id)
+    if opening and start <= opening.started_on <= end:
+        plan.opening_adjustment = opening.adjustment
+        plan.opening_mode = opening.mode
+    return plan
 
 
 def snapshot_plan(db, snap) -> MonthPlan:
@@ -193,6 +208,8 @@ def budget_status(db: Session, user: User, profile: Profile, today: date | None 
         "day_of_month": days_total - days_left + 1,
         "salary": plan.salary,
         "credits": plan.credits,
+        "opening_adjustment": plan.opening_adjustment,
+        "opening_mode": plan.opening_mode,
         "fixed": plan.fixed,
         "rent": q(profile.rent),
         "mess_cost": q(profile.mess_cost),

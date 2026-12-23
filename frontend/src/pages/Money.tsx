@@ -245,9 +245,11 @@ function PlanTab({ openGoal }: { openGoal: boolean }) {
           {toNum(b.mess_cost) > 0 && <Line k="Mess" v={`− ${rupees(b.mess_cost)}`} muted />}
           {toNum(b.other_fixed) > 0 && <Line k="Other fixed" v={`− ${rupees(b.other_fixed)}`} muted />}
           <Line k="Reserved for savings" v={`− ${rupees(b.savings_reserved)}`} muted />
+          {b.opening_mode && <Line k={b.opening_mode === "spent" ? "Spent before setup" : "Starting balance adjustment"}
+            v={rupees(b.opening_adjustment)} />}
           <div className="border-t border-line" />
           <Line k="Free to spend" v={rupees(Math.max(toNum(b.spendable), 0))} strong />
-          <Line k="Spent so far" v={rupees(b.spent)} />
+          <Line k={b.opening_mode ? "Logged expenses" : "Spent so far"} v={rupees(b.spent)} />
           <Line k={toNum(b.money_left) < 0 ? "Over plan by" : "Left"} v={rupees(Math.abs(toNum(b.money_left)))} strong />
         </dl>
         <p className="mt-3 text-xs text-faint">

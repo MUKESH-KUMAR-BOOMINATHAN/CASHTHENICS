@@ -9,7 +9,7 @@ from sqlalchemy import delete, func, select
 
 from ..categories import CATEGORIES, HABIT_PRESETS
 from ..deps import DB, CurrentUser, get_profile
-from ..models import USER_TABLES, Consent, Expense, Goal, Habit, HabitLog, User
+from ..models import USER_TABLES, BudgetOpening, Consent, Expense, Goal, Habit, HabitLog, Profile, User
 from ..schemas import DeleteAccountIn, MeOut, ProfileIn, ProfileOut
 from ..security import verify_password
 from ..services import budget as B
@@ -27,14 +27,38 @@ def me(user: CurrentUser, db: DB) -> MeOut:
     return MeOut(id=user.id, email=user.email, profile=ProfileOut.model_validate(get_profile(db, user)))
 
 
+@router.post("/me/budget-preview")
+def budget_preview(body: ProfileIn, user: CurrentUser) -> dict:
+    profile = Profile(**body.model_dump(exclude={"opening"}))
+    today = B.local_today(profile)
+    start, end = B.month_bounds(today, profile.salary_day)
+    return {"today": today, "start": start, "end": end}
+
+
 @router.put("/me/profile", response_model=ProfileOut)
 def update_profile(body: ProfileIn, user: CurrentUser, db: DB) -> ProfileOut:
     profile = get_profile(db, user)
+    first_setup = not profile.onboarded
     if profile.onboarded:
         # Freeze closed months with the old numbers before anything changes.
         B.ensure_snapshots(db, user, profile)
-    for field, value in body.model_dump().items():
+    for field, value in body.model_dump(exclude={"opening"}).items():
         setattr(profile, field, value.strip() if isinstance(value, str) else value)
+    if body.opening is not None:
+        entry = body.opening
+        today = B.local_today(profile)
+        start, _ = B.month_bounds(today, profile.salary_day)
+        existing = db.get(BudgetOpening, user.id)
+        if not body.onboarded or start != entry.cycle_start or today == start:
+            raise HTTPException(409, "Your salary cycle changed. Go back one step and continue again.")
+        if existing:
+            if existing.started_on < start or existing.mode != entry.mode or existing.amount != entry.amount:
+                raise HTTPException(409, "Your starting amount was already recorded.")
+        elif first_setup:
+            db.add(BudgetOpening(user_id=user.id, started_on=today, mode=entry.mode, amount=entry.amount,
+                                 adjustment=B.initial_adjustment(profile, entry.mode, entry.amount)))
+        else:
+            raise HTTPException(409, "Starting amounts are only available during setup.")
     db.commit()
     return ProfileOut.model_validate(profile)
 
