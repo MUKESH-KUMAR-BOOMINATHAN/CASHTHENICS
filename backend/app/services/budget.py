@@ -12,7 +12,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..models import BudgetAlert, BudgetLimit, BudgetSnapshot, DailyPocket, Expense, GoalContribution, Profile, User
+from ..models import BudgetAlert, BudgetLimit, BudgetSnapshot, Credit, DailyPocket, Expense, GoalContribution, Profile, User
 from ..deps import local_date_of, local_today
 
 ZERO = Decimal("0")
@@ -97,13 +97,14 @@ class MonthPlan:
     fixed: Decimal
     savings_target: Decimal
     contributed: Decimal = ZERO
+    credits: Decimal = ZERO
 
     @property
     def spendable(self) -> Decimal:
-        return q(self.salary - self.fixed - max(self.savings_target, self.contributed))
+        return q(self.salary + self.credits - self.fixed - max(self.savings_target, self.contributed))
 
     def available_to_save(self, spent: Decimal) -> Decimal:
-        return q(max(ZERO, self.salary - self.fixed - spent - self.contributed))
+        return q(max(ZERO, self.salary + self.credits - self.fixed - spent - self.contributed))
 
 
 def cycle_plan(db, user_id, start, end, salary, fixed, target) -> MonthPlan:
@@ -112,7 +113,10 @@ def cycle_plan(db, user_id, start, end, salary, fixed, target) -> MonthPlan:
         GoalContribution.contributed_on.between(start, end),
     )) or ZERO
     # Withdrawing earlier months' savings doesn't create salary this month.
-    return MonthPlan(start, end, q(salary), q(fixed), q(target), max(ZERO, q(net)))
+    credits = db.scalar(select(func.sum(Credit.amount)).where(
+        Credit.user_id == user_id, Credit.deleted_at.is_(None), Credit.received_on.between(start, end),
+    )) or ZERO
+    return MonthPlan(start, end, q(salary), q(fixed), q(target), max(ZERO, q(net)), q(credits))
 
 
 def snapshot_plan(db, snap) -> MonthPlan:
@@ -188,6 +192,7 @@ def budget_status(db: Session, user: User, profile: Profile, today: date | None 
         "days_left": days_left,
         "day_of_month": days_total - days_left + 1,
         "salary": plan.salary,
+        "credits": plan.credits,
         "fixed": plan.fixed,
         "rent": q(profile.rent),
         "mess_cost": q(profile.mess_cost),
@@ -292,7 +297,9 @@ def ensure_snapshots(db: Session, user: User, profile: Profile, today: date | No
             select(func.min(Expense.spent_on)).where(Expense.user_id == user.id, Expense.deleted_at.is_(None))
         ).scalar_one_or_none()
         joined = local_date_of(user.created_at, profile)
-        cursor = min(d for d in (first_expense, joined) if d is not None)
+        first_credit = db.scalar(select(func.min(Credit.received_on)).where(
+            Credit.user_id == user.id, Credit.deleted_at.is_(None)))
+        cursor = min(d for d in (first_expense, first_credit, joined) if d is not None)
         cursor = month_bounds(cursor, profile.salary_day)[0]
 
     created = False

@@ -1,5 +1,7 @@
 # Cashthenics documentation
 
+[Version 1.1 on dev](V1_1.md) covers credits, release scope and migration requirements.
+
 Planning baseline: 29 November 2026. Future capabilities described here are not implemented unless explicitly marked otherwise.
 
 | Document | Purpose |

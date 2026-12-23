@@ -5,6 +5,9 @@ from decimal import Decimal
 
 from fastapi import APIRouter, HTTPException, Response
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
+from ..models import Credit
+from ..schemas import CreditIn, CreditOut
 
 from ..deps import DB, CurrentUser, get_profile, local_date_of, local_today
 from ..models import BudgetAlert, BudgetLimit, BudgetSnapshot, DailyPocket, Goal, GoalContribution, Profile, User
@@ -12,6 +15,42 @@ from ..schemas import ContributionIn, DailyPlanIn, GoalIn, GoalPatch, LimitsIn
 from ..services import budget as B
 
 router = APIRouter(prefix="/api", tags=["money"])
+
+
+@router.get("/credits", response_model=list[CreditOut])
+def list_credits(user: CurrentUser, db: DB):
+    return db.scalars(select(Credit).where(
+        Credit.user_id == user.id, Credit.deleted_at.is_(None)
+    ).order_by(Credit.received_on.desc(), Credit.id.desc())).all()
+
+
+@router.post("/credits", response_model=CreditOut, status_code=201)
+def add_credit(body: CreditIn, user: CurrentUser, db: DB, response: Response):
+    if not date(2000, 1, 1) <= body.received_on <= local_today(get_profile(db, user)):
+        raise HTTPException(422, "Choose a date from 2000 through today.")
+    credit = Credit(user_id=user.id, **body.model_dump())
+    db.add(credit)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        credit = db.scalar(select(Credit).where(Credit.user_id == user.id, Credit.client_id == body.client_id))
+        if credit is None:
+            raise
+        if credit.deleted_at or any(getattr(credit, k) != v for k, v in body.model_dump().items()):
+            raise HTTPException(409, "Credit already changed. Check your history.")
+        response.status_code = 200
+    return credit
+
+
+@router.delete("/credits/{credit_id}", status_code=204)
+def remove_credit(credit_id: int, user: CurrentUser, db: DB) -> Response:
+    credit = db.scalar(select(Credit).where(Credit.user_id == user.id, Credit.id == credit_id))
+    if credit is None:
+        raise HTTPException(404, "Credit not found.")
+    credit.deleted_at = datetime.now(timezone.utc)
+    db.commit()
+    return Response(status_code=204)
 
 
 @router.get("/budget/current")

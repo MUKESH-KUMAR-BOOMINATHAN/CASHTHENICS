@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, errorMessage } from "../lib/api";
 import { cleanAmountInput, friendlyDate, rupees, shortDate, toNum } from "../lib/format";
 import { celebrate } from "../lib/haptics";
+import { newClientId } from "../lib/offline";
 import { keys, useDashboard, useExpenses, useGoals, useMeta, useRefreshAll, useWrappedIndex } from "../lib/queries";
 import type { Budget, DailyPlan, Goal, LimitRow } from "../lib/types";
 import { useAddExpense } from "../components/AddExpense";
@@ -12,7 +13,7 @@ import { Button, Card, CardTitle, Chip, Empty, Field, PageHeader, Progress, Segm
 
 export default function Money() {
   const [params, setParams] = useSearchParams();
-  const tab = (params.get("tab") as "spent" | "plan") || "spent";
+  const tab = (params.get("tab") as "spent" | "credits" | "plan") || "spent";
   return (
     <div>
       <PageHeader title="Money" />
@@ -23,13 +24,83 @@ export default function Money() {
           onChange={(v) => setParams(v === "spent" ? {} : { tab: v }, { replace: true })}
           options={[
             { value: "spent", label: "Expenses" },
-            { value: "plan", label: "Budget & goals" },
+            { value: "credits", label: "Credits" },
+            { value: "plan", label: "Plan" },
           ]}
         />
       </div>
-      <div className="mt-4 px-4">{tab === "spent" ? <ExpensesTab /> : <PlanTab openGoal={params.get("goal") === "1"} />}</div>
+      <div className="mt-4 px-4">{tab === "spent" ? <ExpensesTab /> : tab === "credits" ? <CreditsTab /> : <PlanTab openGoal={params.get("goal") === "1"} />}</div>
     </div>
   );
+}
+
+type Credit = { id: number; amount: string; kind: string; received_on: string };
+
+function CreditsTab() {
+  const { data: dash } = useDashboard();
+  const history = useQuery({ queryKey: ["credits"], queryFn: () => api<Credit[]>("/credits") });
+  const refresh = useRefreshAll();
+  const [amount, setAmount] = useState("");
+  const [kind, setKind] = useState("Bonus");
+  const [day, setDay] = useState("");
+  const [key, setKey] = useState(newClientId);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const received = day || dash?.today || "";
+
+  async function change(id?: number) {
+    if (busy || (id && !window.confirm("Remove this credit and recalculate your budget?"))) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      if (id) await api(`/credits/${id}`, { method: "DELETE" });
+      else {
+        await api("/credits", { method: "POST", body: { client_id: key, amount, kind, received_on: received } });
+        setAmount("");
+        setDay("");
+        setKey(newClientId());
+      }
+      setMessage(id ? "Credit removed." : "Credit saved.");
+      await Promise.all([history.refetch(), refresh()]);
+    } catch (err) {
+      setMessage(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <div className="flex flex-col gap-4">
+    <Card>
+      <CardTitle>Credits this cycle</CardTitle>
+      <p className="num text-3xl font-bold text-brand">{dash ? rupees(dash.budget.credits) : "…"}</p>
+      <p className="my-3 text-sm text-muted">Add money you’ve received. Salary is already included from Settings. Skip transfers between your accounts.</p>
+      <form className="grid gap-3" onSubmit={e => { e.preventDefault(); void change(); }}
+        onChange={() => { setKey(newClientId()); setMessage(""); }}>
+        <Field required disabled={busy} label="Amount received" prefix="₹" inputMode="decimal" value={amount}
+          onChange={e => setAmount(cleanAmountInput(e.target.value))} />
+        <label className="text-sm font-semibold">Source
+          <select disabled={busy} className="mt-1 block min-h-12 w-full rounded-2xl border border-line bg-surface px-3"
+            value={kind} onChange={e => setKind(e.target.value)}>
+            {["Bonus", "Freelance", "Cashback", "Refund", "Gift", "Interest", "Other"].map(k => <option key={k}>{k}</option>)}
+          </select>
+        </label>
+        <Field required disabled={busy} type="date" label="Received on" min="2000-01-01" max={dash?.today}
+          value={received} onChange={e => setDay(e.target.value)} />
+        <Button type="submit" loading={busy} disabled={!received || toNum(amount) <= 0}>Add credit</Button>
+      </form>
+      <p role="status" className="mt-2 text-sm">{message}</p>
+    </Card>
+    <Card>
+      <CardTitle>All credits</CardTitle>
+      {history.isError ? <Button variant="secondary" onClick={() => history.refetch()}>Retry loading credits</Button>
+        : history.isLoading ? <Skeleton className="h-12" /> : !history.data?.length ? <p>No credits recorded yet.</p>
+        : history.data.map(c => <div key={c.id} className="flex items-center justify-between gap-2 border-b border-line py-2">
+          <div>{c.kind}<p className="text-sm text-muted">{c.received_on}</p></div>
+          <strong className="num text-brand">+{rupees(c.amount)}</strong>
+          <Button variant="ghost" disabled={busy} onClick={() => change(c.id)}>Remove</Button>
+        </div>)}
+    </Card>
+  </div>;
 }
 
 // ---------------- Expenses ----------------
@@ -169,6 +240,7 @@ function PlanTab({ openGoal }: { openGoal: boolean }) {
         <CardTitle action={<Link to="/settings" className="text-sm font-semibold text-brand">Edit</Link>}>This month's plan</CardTitle>
         <dl className="flex flex-col gap-2 text-[15px]">
           <Line k="Salary" v={rupees(b.salary)} />
+          <Line k="Extra credits" v={`+ ${rupees(b.credits)}`} />
           {toNum(b.rent) > 0 && <Line k="Rent" v={`− ${rupees(b.rent)}`} muted />}
           {toNum(b.mess_cost) > 0 && <Line k="Mess" v={`− ${rupees(b.mess_cost)}`} muted />}
           {toNum(b.other_fixed) > 0 && <Line k="Other fixed" v={`− ${rupees(b.other_fixed)}`} muted />}

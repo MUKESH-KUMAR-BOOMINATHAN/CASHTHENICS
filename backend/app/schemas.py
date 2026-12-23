@@ -99,6 +99,17 @@ class MeOut(BaseModel):
 
 
 # ---------- expenses ----------
+class CreditIn(BaseModel):
+    client_id: str = Field(min_length=1, max_length=80)
+    amount: PosMoney
+    kind: Literal["Bonus", "Freelance", "Cashback", "Refund", "Gift", "Interest", "Other"]
+    received_on: date
+
+
+class CreditOut(CreditIn, ORM):
+    id: int
+
+
 class ExpenseIn(BaseModel):
     amount: PosMoney
     category: str

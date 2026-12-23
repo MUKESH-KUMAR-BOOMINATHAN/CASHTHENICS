@@ -63,6 +63,7 @@ export interface Budget {
   days_left: number;
   day_of_month: number;
   salary: Money;
+  credits: Money;
   fixed: Money;
   rent: Money;
   mess_cost: Money;

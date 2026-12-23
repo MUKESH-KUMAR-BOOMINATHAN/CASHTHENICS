@@ -202,6 +202,7 @@ def month_wrap(db: Session, user: User, profile: Profile, start: date | None) ->
         "days_elapsed": s["days"],
         "days_total": (plan.end - plan.start).days + 1,
         "salary": plan.salary,
+        "credits": plan.credits,
         "fixed": plan.fixed,
         "savings_target": plan.savings_target,
         "spendable": spendable,

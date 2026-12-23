@@ -88,6 +88,21 @@ class Consent(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class Credit(Base):
+    __tablename__ = "credits"
+    __table_args__ = (
+        UniqueConstraint("user_id", "client_id", name="uq_credit_client"),
+        Index("ix_credits_user_date", "user_id", "received_on"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    client_id: Mapped[str] = mapped_column(String(80))
+    amount: Mapped[Decimal] = mapped_column(Money)
+    kind: Mapped[str] = mapped_column(String(24))
+    received_on: Mapped[date] = mapped_column(Date)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class Expense(Base):
     __tablename__ = "expenses"
     __table_args__ = (
@@ -212,6 +227,7 @@ class BudgetSnapshot(Base):
 
 # Order matters for account deletion: children first.
 USER_TABLES = [
+    Credit,
     HabitLog,
     Habit,
     GoalContribution,

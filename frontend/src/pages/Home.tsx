@@ -191,9 +191,9 @@ function BudgetHero({ b, alerts }: { b: Budget; alerts: Dashboard["alerts"] }) {
       </div>
       {b.state === "no_room" ? (
         <p className="mt-2 text-lg font-semibold leading-snug">
-          {toNum(b.salary) === 0
+          {toNum(b.salary) === 0 && toNum(b.credits) === 0
             ? "Add your monthly income in Settings to see a daily amount. Tracking still works."
-            : "Your fixed costs and savings take up your whole salary. Lower the savings target in Settings to free up room."}
+            : "Fixed costs and savings cover all your income this cycle. Review your plan in Money."}
         </p>
       ) : (
         <>
