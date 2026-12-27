@@ -18,7 +18,10 @@ export default function Habits() {
   const [day, setDay] = useState<string | null>(null);
 
   useEffect(() => {
-    if (params.get("add") === "1") setParams({}, { replace: true });
+    if (params.get("add") === "1") {
+      setAdding(true);
+      setParams({}, { replace: true });
+    }
   }, [params, setParams]);
 
   if (isLoading || !data) {

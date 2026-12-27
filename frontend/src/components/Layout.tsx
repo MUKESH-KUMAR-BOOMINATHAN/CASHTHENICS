@@ -8,6 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { tap } from "../lib/haptics";
 import { useAddExpense } from "./AddExpense";
 import { useToast } from "./Toast";
+import QuickAdd from "./QuickAdd";
 
 const icons = {
   home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -59,7 +60,7 @@ export default function Layout() {
   // Home-screen shortcut "Add expense" opens /?add=1
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    if (params.get("add") === "1") {
+    if (location.pathname === "/" && params.get("add") === "1") {
       navigate(location.pathname, { replace: true });
       openAdd();
     }
@@ -128,20 +129,7 @@ export default function Layout() {
         <div className="flex items-center px-1">
           <Tab to="/" label="Home" d={icons.home} />
           <Tab to="/money" label="Money" d={icons.money} />
-          <div className="flex flex-1 justify-center">
-            <button
-              onClick={() => {
-                tap();
-                openAdd();
-              }}
-              aria-label="Add expense"
-              className="-mt-6 grid h-16 w-16 place-items-center rounded-full bg-brand text-brand-ink shadow-lg ring-4 ring-bg active:scale-95"
-            >
-              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden>
-                <path d="M12 5v14M5 12h14" />
-              </svg>
-            </button>
-          </div>
+          <QuickAdd />
           <Tab to="/habits" label="Habits" d={icons.habits} />
           <Tab to="/wrapped" label="Wrapped" d={icons.wrapped} />
         </div>
