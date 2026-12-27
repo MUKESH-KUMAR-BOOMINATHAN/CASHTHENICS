@@ -11,6 +11,8 @@ backend/*.db-*
 frontend/node_modules/
 frontend/dist/
 frontend/dev-dist/
+.qa/node_modules/
+.qa/*.png
 
 # Secrets
 .env

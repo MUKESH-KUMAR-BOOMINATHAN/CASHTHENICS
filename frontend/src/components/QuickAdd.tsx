@@ -61,7 +61,7 @@ export default function QuickAdd() {
         className="min-h-6 w-full text-[11px] font-semibold text-brand">More ▴</button>
       <dialog ref={dialog} aria-labelledby="quick-title"
         className="fixed inset-x-0 bottom-24 top-auto mx-auto my-0 w-[90%] max-w-sm rounded-3xl bg-surface p-0 text-inherit shadow-xl backdrop:bg-black/45"
-        onClick={e => { if (e.target === e.currentTarget) dialog.current?.close(); }}>
+        onPointerDown={e => { if (e.target === e.currentTarget) dialog.current?.close(); }}>
         <div className="p-4">
           <div className="flex items-center justify-between pl-2">
             <h2 id="quick-title" className="text-lg font-bold">Quick add</h2>

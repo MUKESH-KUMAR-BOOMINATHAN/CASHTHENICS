@@ -120,7 +120,7 @@ function ExpenseForm({ editing, preset, onDone }: { editing?: Expense; preset?: 
           message:
             b && date === today && b.state !== "no_room"
               ? toNum(b.left_today) >= 0
-                ? `Saved ${rupees(amount)} ${label.toLowerCase()}. ${rupees(Math.floor(toNum(b.left_today)))} left for today.`
+                ? `Saved ${rupees(amount)} ${label.toLowerCase()}. ${rupees(b.left_today)} left for today.`
                 : `Saved ${rupees(amount)}. Today's a bit over plan — that's okay, tomorrow resets.`
               : `Saved ${rupees(amount)} ${label.toLowerCase()}.`,
         });

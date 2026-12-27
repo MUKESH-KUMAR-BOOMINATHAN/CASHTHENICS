@@ -166,7 +166,7 @@ function SignedIn({ offline = false }: { offline?: boolean }) {
 
   // Online and signed in: keep the offline copy topped up and ask the browser to protect it.
   useEffect(() => {
-    if (offline) return;
+    if (offline || !me?.profile.onboarded) return;
     void requestPersistentStorage();
     const topUp = () => {
       if (navigator.onLine) void prefetchForOffline(qc);
@@ -179,7 +179,7 @@ function SignedIn({ offline = false }: { offline?: boolean }) {
       window.removeEventListener("online", topUp);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [offline, qc]);
+  }, [offline, qc, me?.profile.onboarded]);
 
   if (error && !me) return <Reconnecting onRetry={() => void refetch()} />;
   if (isLoading || !me) return <Splash />;

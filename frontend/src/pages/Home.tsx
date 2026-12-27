@@ -167,11 +167,11 @@ function BudgetHero({ b, alerts }: { b: Budget; alerts: Dashboard["alerts"] }) {
   const refreshAll = useRefreshAll();
   const spendable = toNum(b.spendable);
   const usedPct = spendable > 0 ? (toNum(b.spent) / spendable) * 100 : 0;
-  // Everyday figures in whole rupees: easier to read, and rounding down keeps "safe" truly safe.
-  const leftToday = Math.floor(toNum(b.left_today));
-  const allowance = Math.floor(toNum(b.daily_allowance));
+  // Keep daily amounts consistent with the server's paise-precision budget.
+  const leftToday = toNum(b.left_today);
+  const allowance = toNum(b.daily_allowance);
   const limit = toNum(b.daily_limit);
-  const held = Math.ceil(toNum(b.pocket_held));
+  const held = toNum(b.pocket_held);
 
   const status = {
     ok: { icon: "🟢", text: "On track", tone: "brand" as const },
@@ -199,21 +199,21 @@ function BudgetHero({ b, alerts }: { b: Budget; alerts: Dashboard["alerts"] }) {
         </p>
       ) : (
         <>
-          <p className="num mt-1 text-[44px] font-extrabold leading-none tracking-tight">{rupees(Math.max(leftToday, 0))}</p>
+          <p className="num mt-1 text-[clamp(1.5rem,8vw,2.75rem)] break-words font-extrabold leading-none tracking-tight">{rupees(Math.max(leftToday, 0))}</p>
           <p className="mt-2 text-sm opacity-85">
             {leftToday < 0
               ? limit > 0
                 ? `Today is ${rupees(-leftToday)} over your limit. No stress — it comes out of your buffer first.`
-                : `Today is ${rupees(-leftToday)} over its share. No stress — it spreads over the remaining days.`
+                : `Today is ${rupees(-leftToday)} over its share. Check your remaining budget in Money.`
               : toNum(b.spent_today) > 0
-                ? `${rupees(Math.round(toNum(b.spent_today)))} spent today out of ${rupees(allowance)}`
-                : limit > 0 && allowance >= Math.floor(limit)
+                ? `${rupees(toNum(b.spent_today))} spent today out of ${rupees(allowance)}`
+                : limit > 0 && allowance >= limit
                   ? `Your daily limit is ${rupees(allowance)}`
                   : limit > 0
-                    ? `Your limit is ${rupees(Math.floor(limit))}, but the month has ${rupees(allowance)} a day left`
+                    ? `Your limit is ${rupees(limit)}, but the month has ${rupees(allowance)} a day left`
                     : `Your daily share is ${rupees(allowance)} for the next ${plural(b.days_left, "day")}`}
           </p>
-          {b.pockets.length > 0 && <Pockets pockets={b.pockets} held={held} free={Math.floor(toNum(b.free_left_today))} />}
+          {b.pockets.length > 0 && <Pockets pockets={b.pockets} held={held} free={toNum(b.free_left_today)} />}
         </>
       )}
 
@@ -224,7 +224,7 @@ function BudgetHero({ b, alerts }: { b: Budget; alerts: Dashboard["alerts"] }) {
           </span>
           <span className="opacity-85">{plural(b.days_left, "day")} left</span>
         </div>
-        <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/20" role="progressbar" aria-label="Month budget used" aria-valuenow={Math.round(usedPct)} aria-valuemin={0} aria-valuemax={100}>
+        <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/20" role="progressbar" aria-label="Month budget used" aria-valuenow={Math.min(100, Math.round(usedPct))} aria-valuemin={0} aria-valuemax={100}>
           <div className={`h-full rounded-full ${b.state === "over" ? "bg-[#ffb4ab]" : "bg-accent"}`} style={{ width: `${Math.min(usedPct, 100)}%` }} />
         </div>
         <p className="mt-2 text-sm opacity-85">
@@ -234,7 +234,7 @@ function BudgetHero({ b, alerts }: { b: Budget; alerts: Dashboard["alerts"] }) {
         </p>
         {limit > 0 && b.state !== "over" && (
           <p className="mt-1 text-sm opacity-85">
-            Buffer: <strong className="num">{rupees(Math.floor(toNum(b.buffer)))}</strong> if you keep to {rupees(Math.floor(limit))} a day
+            Buffer: <strong className="num">{rupees(toNum(b.buffer))}</strong> if you keep to {rupees(limit)} a day
           </p>
         )}
       </div>

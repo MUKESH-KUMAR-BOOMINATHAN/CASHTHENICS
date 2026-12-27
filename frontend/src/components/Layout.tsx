@@ -57,6 +57,10 @@ export default function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
 
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
+
   // Home-screen shortcut "Add expense" opens /?add=1
   useEffect(() => {
     const params = new URLSearchParams(location.search);

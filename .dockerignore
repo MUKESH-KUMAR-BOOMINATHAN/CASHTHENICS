@@ -1,4 +1,5 @@
 .git
+.qa
 **/.env
 **/*.env
 **/.venv
