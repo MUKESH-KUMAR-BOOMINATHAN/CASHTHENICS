@@ -129,7 +129,7 @@ export function WheelEntry({
           </button>
         </div>
         <fieldset disabled={busy} className="min-w-0">
-          <div className="flex min-h-[calc(100dvh-68px-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] flex-col gap-3 pb-4">
+          <div className="flex min-h-[calc(100dvh-68px-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] flex-col gap-[clamp(6px,1.5dvh,12px)] pb-4">
             <select
               aria-label={saving ? "Savings goal" : credit ? "Credit source" : "Expense category"}
               value={key}
@@ -148,7 +148,7 @@ export function WheelEntry({
                 </option>
               ))}
             </select>
-            <div className="flex-1 grid place-items-center min-h-16">
+            <div className="flex-1 grid place-items-center min-h-12">
               <output
                 aria-label="Amount"
                 className={
@@ -199,21 +199,24 @@ export function WheelEntry({
                 {error}
               </p>
             )}
-            <div className="grid grid-cols-3 gap-2 border-t border-line pt-3">
+            <div className="grid grid-cols-3 gap-[clamp(6px,1.2dvh,8px)] border-t border-line pt-[clamp(6px,1.5dvh,12px)]">
               {"123456789.0⌫".split("").map((k) => (
                 <button
                   key={k}
                   aria-label={k === "⌫" ? "Backspace" : k}
-                  className="h-[clamp(44px,8dvh,72px)] rounded-2xl bg-surface border border-line text-2xl font-semibold active:bg-brand-soft"
+                  className="h-[clamp(38px,6.6dvh,72px)] rounded-2xl bg-surface border border-line text-2xl font-semibold active:bg-brand-soft"
                   onClick={() => input(k === "⌫" ? amount.slice(0, -1) : amount + k)}
                 >
                   {k}
                 </button>
               ))}
             </div>
-            <Button big block disabled={!item || !day || toNum(amount) <= 0} loading={busy} onClick={submit}>
-              Save {group.toLowerCase()}
-            </Button>
+            {/* Pinned so Save stays visible when the screen is short (browser bars, keyboard, small phones). */}
+            <div className="sticky bottom-0 z-10 -mx-5 bg-bg px-5 pb-1 pt-2">
+              <Button big block disabled={!item || !day || toNum(amount) <= 0} loading={busy} onClick={submit}>
+                Save {group.toLowerCase()}
+              </Button>
+            </div>
           </div>
         </fieldset>
       </div>

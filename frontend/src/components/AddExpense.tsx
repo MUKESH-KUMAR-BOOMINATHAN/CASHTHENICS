@@ -298,7 +298,9 @@ function ExpenseForm({ editing, preset, onDone }: { editing?: Expense; preset?: 
         </p>
       )}
 
-      <div className="flex gap-3">
+      {/* Pinned to the bottom of the sheet: on short screens (Chrome's bars showing, or the keyboard open)
+          Save stayed below the visible area, so it looked like there was no way to add. */}
+      <div className="sticky bottom-0 z-10 -mx-5 -mb-6 flex gap-3 border-t border-line bg-bg px-5 pb-4 pt-3">
         {editing && (
           <Button type="button" variant="danger" onClick={remove} disabled={saving} aria-label="Delete expense">
             Delete

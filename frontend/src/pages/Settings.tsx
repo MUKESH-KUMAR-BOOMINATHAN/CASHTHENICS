@@ -27,15 +27,8 @@ export default function Settings() {
   if (!me) return null;
   return (
     <div>
-      <PageHeader
-        title="Profile"
-        subtitle={me.email}
-        action={
-          <button onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate("/", { replace: true }))} className="min-h-11 shrink-0 px-2 font-semibold text-brand">
-            Done
-          </button>
-        }
-      />
+      {/* Profile is a bottom tab now, so no "Done" button: it jumped to another screen unexpectedly. */}
+      <PageHeader title="Profile" subtitle={me.email} />
       <div className="flex flex-col gap-4 px-4">
         <WheelSettings id={me.id} />
         <ButtonLink to="/wrapped" variant="secondary">View Wrapped and past recaps →</ButtonLink>
