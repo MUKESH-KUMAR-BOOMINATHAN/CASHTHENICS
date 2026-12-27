@@ -21,6 +21,12 @@ The existing consents table stores email_updates grants with version v1-signup o
 
 If sync fails, check provider limits and list membership before retrying. A failed draft request may leave unused resources in Brevo. Inspect them before retrying. Once a dispatch has been attempted the command blocks repeats, including after timeouts. Check Brevo campaign status and delivery reports before any manual recovery. Do not clear the guard to retry a request with unknown outcome.
 
+## Render setup
+
+For the production Cashthenics service only, set a fresh CT_BREVO_WEBHOOK_SECRET in Render and enable CT_BREVO_SETUP for one deployment. The single web process uses its existing Brevo key to find or create the Cashthenics updates folder and register a marketing unsubscribe webhook for the production URL. This does not sync contacts or send mail. Check the setup log for the numeric folder ID and webhook verification, then set CT_BREVO_FOLDER_ID and disable CT_BREVO_SETUP. If an existing webhook differs, inspect it in Brevo. The setup leaves it unchanged. Setup errors do not take down sign-in.
+
 ## Verification
+
+28 December 2026 setup and session follow-up. All 77 backend tests and 36 frontend tests passed, and the production PWA build succeeded. The setup test uses a simulated provider. Refresh tests cover concurrent signed-out requests, transient failures, malformed responses and a stalled response body.
 
 On 28 December 2026 all 76 backend tests passed. Three campaign tests also passed on rerun after final checks were added. These use a simulated provider for suppression, withdrawals, deletions, webhook authentication, stale events, empty lists, changed recipients, duplicate sends and ambiguous timeouts. V1–V8 passed the local PGlite migration and cascade check. A read-only Neon history check found V1–V3 successful. No live migration, contact sync or delivery was performed. The earlier preferences change passed 33 frontend tests and the PWA build. A phone check and live Brevo smoke test remain.

@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     email_verification: bool = False
     brevo_api_key: str = ""
     brevo_folder_id: int = 0
+    brevo_setup: bool = False
     brevo_webhook_secret: str = ""
     mail_from: str = ""  # a sender address verified in the mail provider
     mail_from_name: str = "Cashthenics"

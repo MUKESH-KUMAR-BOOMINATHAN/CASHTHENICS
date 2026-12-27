@@ -29,13 +29,17 @@ function isUnreachableStatus(status: number): boolean {
 }
 
 /** fetch with a time limit, so a hung connection (dying tunnel, sleeping server) can't freeze the app. */
-function fetchWithTimeout(url: string, init: RequestInit = {}, ms = 15000): Promise<Response> {
+function fetchWithTimeout(url: string, init?: RequestInit, ms?: number): Promise<Response>;
+function fetchWithTimeout<T>(url: string, init: RequestInit, ms: number, read: (r: Response) => Promise<T>): Promise<T>;
+function fetchWithTimeout<T>(url: string, init: RequestInit = {}, ms = 15000, read?: (r: Response) => Promise<T>) {
   const ctrl = new AbortController();
   const outer = init.signal;
   const onAbort = () => ctrl.abort();
   outer?.addEventListener("abort", onAbort);
   const timer = setTimeout(() => ctrl.abort(new DOMException("timeout", "TimeoutError")), ms);
-  return fetch(url, { ...init, signal: ctrl.signal }).finally(() => {
+  const request = fetch(url, { ...init, signal: ctrl.signal });
+  const result = read ? request.then(read) : request;
+  return result.finally(() => {
     clearTimeout(timer);
     outer?.removeEventListener("abort", onAbort);
   });
@@ -100,18 +104,22 @@ export function hasToken(): boolean {
  */
 export function refreshSession(timeoutMs = 10000): Promise<RefreshResult> {
   if (!refreshing) {
-    refreshing = fetchWithTimeout("/api/auth/refresh", { method: "POST", credentials: "same-origin", cache: "no-store" }, timeoutMs)
-      .then(async (r): Promise<RefreshResult> => {
-        if (isUnreachableStatus(r.status) || r.status >= 500) {
+    refreshing = fetchWithTimeout("/api/auth/refresh", { method: "POST", credentials: "same-origin", cache: "no-store" }, timeoutMs,
+      async (r): Promise<RefreshResult> => {
+        // Finish the response even on a signed-out launch. Keep the timeout active through body reads.
+        const body = await r.text();
+        if (!r.ok && r.status !== 401) {
           setReachable(false);
           return "unreachable";
         }
-        setReachable(true);
         if (!r.ok) {
+          setReachable(true);
           setAccessToken(null);
           return "signed_out";
         }
-        const data = await r.json();
+        const data = JSON.parse(body);
+        if (typeof data?.access_token !== "string" || !data.access_token) throw new Error("Invalid session response");
+        setReachable(true);
         setAccessToken(data.access_token);
         return "ok";
       })

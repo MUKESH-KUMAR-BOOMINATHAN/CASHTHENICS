@@ -20,6 +20,12 @@ async def lifespan(_: FastAPI):
     # Dev/test convenience only. In production the schema is owned by Flyway (db/migration).
     if get_settings().env != "prod":
         Base.metadata.create_all(bind=engine)
+    elif get_settings().brevo_setup:
+        from threading import Thread
+
+        from .brevo_setup import setup
+
+        Thread(target=setup, daemon=True).start()
     yield
 
 
