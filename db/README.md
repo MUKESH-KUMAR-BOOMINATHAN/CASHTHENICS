@@ -28,6 +28,10 @@ From V3 the pending set on dev is V4 credits, V5 budget openings, V6 wheel entri
 
 ## Neon + Render
 
+### 28 December 2026 migration record
+
+The configured Neon database started at V3. A PostgreSQL 18 custom dump restored all 15 public tables into an isolated temporary PostgreSQL 18.7 container. Flyway applied V4–V8 and validated all eight migrations there, then on Neon. Read-only checks confirmed 18 public tables, the new columns and the validated goal contribution uniqueness constraint. Flyway 10.22 warned that PostgreSQL 18 exceeds its tested range. No app release or campaign send accompanied this database change.
+
 - Create the Neon project/database. Neon gives a *direct* host and a *pooled* host (`-pooler` in the name).
 - **Flyway** uses the direct host: `jdbc:postgresql://<direct-host>/<db>?sslmode=require`. Run it from your machine with the scripts above.
 - **The app** (`CT_DATABASE_URL` on Render) uses the pooled host, rewritten as `postgresql+psycopg://USER:PASSWORD@<pooler-host>/<db>?sslmode=require`.
