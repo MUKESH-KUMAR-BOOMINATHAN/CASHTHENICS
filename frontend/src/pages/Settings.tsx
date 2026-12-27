@@ -11,6 +11,7 @@ import { useToast } from "../components/Toast";
 import { Button, ButtonLink, Card, CardTitle, Field, PageHeader, Sheet } from "../components/ui";
 import { InstallSettingsCard } from "../components/InstallHelper";
 import { WheelSettings } from "../components/WheelSettings";
+import { EmailUpdates } from "../components/EmailUpdates";
 
 export default function Settings() {
   const { data: me } = useMe();
@@ -33,6 +34,7 @@ export default function Settings() {
         <WheelSettings id={me.id} />
         <ButtonLink to="/wrapped" variant="secondary">View Wrapped and past recaps →</ButtonLink>
         <ProfileCard />
+        <EmailUpdates />
 
         <InstallSettingsCard />
 

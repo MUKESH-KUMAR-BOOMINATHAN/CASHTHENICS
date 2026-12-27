@@ -10,7 +10,7 @@ from sqlalchemy import delete, func, select
 from ..categories import CATEGORIES, HABIT_PRESETS
 from ..deps import DB, CurrentUser, get_profile
 from ..models import USER_TABLES, BudgetOpening, Consent, Expense, Goal, Habit, HabitLog, Profile, User
-from ..schemas import DeleteAccountIn, MeOut, ProfileIn, ProfileOut
+from ..schemas import DeleteAccountIn, EmailUpdatesIn, MeOut, ProfileIn, ProfileOut
 from ..security import verify_password
 from ..services import budget as B
 
@@ -24,7 +24,28 @@ def meta() -> dict:
 
 @router.get("/me", response_model=MeOut)
 def me(user: CurrentUser, db: DB) -> MeOut:
-    return MeOut(id=user.id, email=user.email, profile=ProfileOut.model_validate(get_profile(db, user)))
+    rows = db.scalars(select(Consent).where(Consent.user_id == user.id)).all()
+    updates = [c for c in rows if c.type == "email_updates"]
+    legacy = any(c.type == "privacy_and_terms" and c.version == "2026-11-v1" for c in rows)
+    return MeOut(id=user.id, email=user.email, profile=ProfileOut.model_validate(get_profile(db, user)),
+                 email_updates=any(c.revoked_at is None for c in updates),
+                 show_email_invite=legacy and not updates)
+
+
+@router.put("/me/email-updates", response_model=MeOut)
+def email_updates(body: EmailUpdatesIn, user: CurrentUser, db: DB) -> MeOut:
+    # Serialize changes per account on PostgreSQL, including simultaneous first opt-ins.
+    db.execute(select(User.id).where(User.id == user.id).with_for_update()).scalar_one()
+    active = db.scalars(select(Consent).where(
+        Consent.user_id == user.id, Consent.type == "email_updates", Consent.revoked_at.is_(None)
+    )).all()
+    if body.enabled and not active:
+        db.add(Consent(user_id=user.id, type="email_updates", version="v1-app"))
+    elif not body.enabled:
+        for consent in active:
+            consent.revoked_at = datetime.now(timezone.utc)
+    db.commit()
+    return me(user, db)
 
 
 @router.post("/me/budget-preview")
@@ -78,7 +99,7 @@ def privacy_summary(user: CurrentUser, db: DB) -> dict:
         "habit_checkins": count(HabitLog),
         "goals": count(Goal),
         "consents": [
-            {"type": c.type, "version": c.version, "granted_at": c.granted_at}
+            {"type": c.type, "version": c.version, "granted_at": c.granted_at, "revoked_at": c.revoked_at}
             for c in db.execute(select(Consent).where(Consent.user_id == user.id)).scalars()
         ],
     }

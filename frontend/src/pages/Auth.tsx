@@ -180,6 +180,7 @@ export function Signup() {
   const [password, setPassword] = useState("");
   const [adult, setAdult] = useState(false);
   const [policy, setPolicy] = useState(false);
+  const [updates, setUpdates] = useState(false);
   const [showPolicy, setShowPolicy] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -193,7 +194,7 @@ export function Signup() {
     setBusy(true);
     setError("");
     try {
-      const r = await signIn("/auth/register", { email, password, age_confirmed: adult, accept_policy: policy });
+      const r = await signIn("/auth/register", { email, password, age_confirmed: adult, accept_policy: policy, email_updates: updates });
       if (r.verificationRequired) {
         setPendingEmail(r.email ?? email);
         setBusy(false);
@@ -229,6 +230,9 @@ export function Signup() {
             >
               privacy policy and terms
             </button>
+          </Check>
+          <Check checked={updates} onChange={setUpdates}>
+            Email me Cashthenics updates and habit challenges via Brevo (optional). Turn off anytime in Profile.
           </Check>
         </div>
         {error && (

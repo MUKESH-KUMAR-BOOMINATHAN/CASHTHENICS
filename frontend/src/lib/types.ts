@@ -37,6 +37,8 @@ export interface Profile {
 export interface Me {
   id: number;
   email: string;
+  email_updates: boolean;
+  show_email_invite: boolean;
   profile: Profile;
 }
 

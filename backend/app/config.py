@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     # Built frontend served from the same origin (single deploy).
     frontend_dist: Path = BACKEND_DIR.parent / "frontend" / "dist"
-    policy_version: str = "2026-11-v1"
+    policy_version: str = "2026-12-v2"
     login_failures_per_minute: int = 5
     # Email one-time-code verification for new accounts (HTTPS mail API; Render free blocks SMTP).
     email_verification: bool = False

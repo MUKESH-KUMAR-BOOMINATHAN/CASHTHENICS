@@ -111,6 +111,8 @@ def register(body: RegisterIn, response: Response, db: DB):
     db.add(Profile(user_id=user.id))
     db.add(Consent(user_id=user.id, type="privacy_and_terms", version=version))
     db.add(Consent(user_id=user.id, type="age_18_plus", version=version))
+    if body.email_updates:
+        db.add(Consent(user_id=user.id, type="email_updates", version="v1-signup"))
     db.commit()
     if _needs_verification(user):
         _send_code(db, user)

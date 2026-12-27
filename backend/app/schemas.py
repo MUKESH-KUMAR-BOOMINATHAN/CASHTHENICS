@@ -23,6 +23,7 @@ class RegisterIn(BaseModel):
     password: str = Field(min_length=8, max_length=128)
     age_confirmed: bool
     accept_policy: bool
+    email_updates: bool = Field(default=False, strict=True)
 
     @field_validator("email")
     @classmethod
@@ -101,9 +102,16 @@ class ProfileOut(ORM):
     onboarded: bool
 
 
+class EmailUpdatesIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool = Field(strict=True)
+
+
 class MeOut(BaseModel):
     id: int
     email: str
+    email_updates: bool
+    show_email_invite: bool
     profile: ProfileOut
 
 

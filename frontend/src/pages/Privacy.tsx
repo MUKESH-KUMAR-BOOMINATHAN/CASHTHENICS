@@ -11,7 +11,7 @@ export default function Privacy() {
         </svg>
       </button>
       <h1 className="mt-3 text-3xl font-extrabold tracking-tight">Your data, in plain words</h1>
-      <p className="mt-1 text-sm text-faint">Version 2026-11-v1 · draft, to be reviewed before public launch</p>
+      <p className="mt-1 text-sm text-faint">Version 2026-12-v2 · draft, to be reviewed before public launch</p>
 
       <div className="mt-6">
         <PrivacyContent />
@@ -25,10 +25,15 @@ export function PrivacyContent() {
     <div className="flex flex-col gap-6 text-[15px] leading-relaxed">
       <Section title="What we store">
         Your email, a scrambled (hashed) version of your password, your salary and fixed costs, your daily plan, the expenses, habits, and goals you add, and the
-        date you agreed to this policy. Nothing else. We don't read your SMS, contacts, or bank accounts.
+        date you agreed to this policy. We record when you subscribe or unsubscribe. We don't read your SMS, contacts, or bank accounts.
       </Section>
       <Section title="Why">
-        Only to show you your budget, streaks, and Wrapped. We don't sell your data, show ads, or share it with anyone for marketing.
+        We use your records to show you your budget, streaks, and Wrapped. We don't sell your data or show ads.
+      </Section>
+      <Section title="Email choices">
+        Brevo delivers account verification emails. If you opt in, we may also use Brevo to send Cashthenics updates and habit challenges
+        to your email address. We don't share your spending or habit records with Brevo. Turn updates off anytime in Profile.
+        Verification emails are separate.
       </Section>
       <Section title="Who can see it">
         Only you, after signing in. Every record is tied to your account and the app checks that on every request. Our team does not browse

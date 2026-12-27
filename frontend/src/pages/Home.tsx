@@ -1,4 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
+import { EmailUpdates } from "../components/EmailUpdates";
 import { api } from "../lib/api";
 import { friendlyDate, plural, rupees, shortDate, showMonthEndWrapped, toNum } from "../lib/format";
 import { useDashboard, useMeta, useRefreshAll } from "../lib/queries";
@@ -58,6 +59,7 @@ function HomeView({ d }: { d: Dashboard }) {
         />
       )}
 
+      <EmailUpdates invite />
       <InstallNudge />
 
       {!firstRunDone && (
