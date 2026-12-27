@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
-import { friendlyDate, plural, rupees, shortDate, toNum } from "../lib/format";
+import { friendlyDate, plural, rupees, shortDate, showMonthEndWrapped, toNum } from "../lib/format";
 import { useDashboard, useMeta, useRefreshAll } from "../lib/queries";
 import type { Budget, Dashboard, PocketToday } from "../lib/types";
 import { useAddExpense } from "../components/AddExpense";
@@ -47,10 +47,12 @@ function HomeView({ d }: { d: Dashboard }) {
 
       <BudgetHero b={d.budget} alerts={d.alerts} />
 
-      {d.wrapped_ready ? (
-        <WrappedTeaser to={`/wrapped/month/${d.wrapped_ready}`} title="Your last month, wrapped&nbsp;✨" sub="Your story is ready. Tap to watch." strong />
-      ) : (
-        <WrappedTeaser to={`/wrapped/month/${d.budget.month_start}`} title="Your month so far" sub={`Day ${d.budget.day_of_month} of ${d.budget.days_total} · see your mini Wrapped`} />
+      {showMonthEndWrapped(d.today) && (
+        <WrappedTeaser
+          to={`/wrapped/month/${d.budget.month_start}`}
+          title="Your Wrapped so far"
+          sub={`${shortDate(d.budget.month_start)} – ${shortDate(d.today)} · View your recap`}
+        />
       )}
 
       <InstallNudge />
@@ -104,7 +106,8 @@ function HomeView({ d }: { d: Dashboard }) {
           <Empty emoji="🧾" title="Nothing spent yet this month" body="Tap + after you pay for something. It takes a few seconds." action={<Button variant="secondary" onClick={() => openAdd()}>Add expense</Button>} />
         ) : (
           <div className="flex flex-col gap-6">
-            <CategoryBars rows={d.categories} emojiFor={emojiFor} total={toNum(d.budget.spent)} />
+            {toNum(d.budget.refunds_applied)>0 && <p className="text-sm text-muted">Purchases before refunds · {rupees(d.budget.gross_spent)}</p>}
+            <CategoryBars rows={d.categories} emojiFor={emojiFor} total={toNum(d.budget.gross_spent ?? d.budget.spent)} />
             <div>
               <p className="mb-1 text-sm font-medium text-muted">Day by day</p>
               <DailyBars days={d.daily} today={d.today} planPerDay={Math.max(toNum(d.budget.spendable), 0) / d.budget.days_total} />
@@ -224,6 +227,7 @@ function BudgetHero({ b, alerts }: { b: Budget; alerts: Dashboard["alerts"] }) {
           </span>
           <span className="opacity-85">{plural(b.days_left, "day")} left</span>
         </div>
+        {toNum(b.refunds_applied)>0 && <p className="mb-2 text-sm">After {rupees(b.refunds_applied)} in refunds</p>}
         <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/20" role="progressbar" aria-label="Month budget used" aria-valuenow={Math.min(100, Math.round(usedPct))} aria-valuemin={0} aria-valuemax={100}>
           <div className={`h-full rounded-full ${b.state === "over" ? "bg-[#ffb4ab]" : "bg-accent"}`} style={{ width: `${Math.min(usedPct, 100)}%` }} />
         </div>
@@ -310,20 +314,18 @@ function Pockets({ pockets, held, free }: { pockets: PocketToday[]; held: number
   );
 }
 
-function WrappedTeaser({ to, title, sub, strong }: { to: string; title: string; sub: string; strong?: boolean }) {
+function WrappedTeaser({ to, title, sub }: { to: string; title: string; sub: string }) {
   return (
     <Link
       to={to}
-      className={`flex items-center gap-4 rounded-3xl p-4 active:opacity-90 ${
-        strong ? "bg-[linear-gradient(135deg,#f5b942,#ef7d57_55%,#b04a8a)] text-white" : "bg-accent-soft text-ink"
-      }`}
+      className="flex items-center gap-4 rounded-3xl bg-accent-soft p-4 text-ink active:opacity-90"
     >
       <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/25 text-2xl" aria-hidden>
         🎁
       </span>
       <span className="min-w-0 flex-1">
         <span className="block font-bold">{title}</span>
-        <span className={`text-sm ${strong ? "text-white/90" : "text-muted"}`}>{sub}</span>
+        <span className="text-sm text-muted">{sub}</span>
       </span>
       <span aria-hidden className="text-xl">
         ›

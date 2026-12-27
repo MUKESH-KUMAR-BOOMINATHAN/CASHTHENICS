@@ -37,3 +37,37 @@ def test_only_received_cycle_credits_can_fund_savings(client, auth):
     assert client.post(path, headers=auth, json={"amount": "18001"}).status_code == 422
     assert client.post("/api/credits", json=data, headers=auth).status_code == 201
     assert client.post(path, headers=auth, json={"amount": "18001"}).status_code == 201
+
+
+def test_refund_preference_keeps_cash_and_savings_unchanged(client, auth):
+    def get(path):
+        return client.get("/api/" + path, headers=auth).raise_for_status().json()
+
+    today = get("dashboard")["today"]
+    expense = {"amount": "100.25", "category": "other", "spent_on": today}
+    assert client.post("/api/expenses", headers=auth, json=expense).status_code == 201
+    refund = {"amount": "40.15", "kind": "Refund", "received_on": today, "client_id": "return"}
+    row = client.post("/api/credits", headers=auth, json=refund).raise_for_status().json()
+    net = get("budget/current")
+    assert (net["spent"], net["credits"], net["money_left"]) == ("60.10", "0.00", "14939.90")
+    assert get("expenses")["total"] == "60.10"
+    assert get("expenses?category=other")["total"] == "100.25"
+    assert get("wrapped/month")["spent"] == "60.10"
+    assert get("wrapped/year?year=" + today[:4])["spent"] == "60.10"
+    profile = get("me")["profile"]
+    for enabled in (False, True):
+        profile["refunds_reduce_spending"] = enabled
+        assert client.put("/api/me/profile", json=profile, headers=auth).status_code == 200
+        b = get("dashboard")["budget"]
+        assert b["money_left"] == net["money_left"]
+        assert b["left_today"] == net["left_today"]
+        assert b["spent"] == ("60.10" if enabled else "100.25")
+        assert b["credits"] == ("0.00" if enabled else "40.15")
+    path = goal(client, auth, "Rainy day")
+    assert client.post(path, headers=auth, json={"amount": "17939.91"}).status_code == 422
+    assert client.delete(f"/api/credits/{row['id']}", headers=auth).status_code == 204
+    assert get("budget/current")["spent"] == "100.25"
+    large = {**refund, "amount": "125.50", "client_id": "larger"}
+    assert client.post("/api/credits", headers=auth, json=large).status_code == 201
+    b = get("budget/current")
+    assert (b["spent"], b["credits"], b["money_left"]) == ("0.00", "25.25", "15025.25")

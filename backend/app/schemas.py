@@ -62,6 +62,7 @@ class OpeningIn(BaseModel):
 
 
 class ProfileIn(BaseModel):
+    refunds_reduce_spending: bool = True
     opening: OpeningIn | None = None
     display_name: str = Field(default="", max_length=40)
     monthly_salary: NonNegMoney = Decimal("0")
@@ -87,6 +88,7 @@ class ProfileIn(BaseModel):
 
 
 class ProfileOut(ORM):
+    refunds_reduce_spending: bool
     display_name: str
     monthly_salary: Decimal
     salary_day: int
@@ -162,6 +164,7 @@ class ExpenseOut(ORM):
 
 
 class ExpenseList(BaseModel):
+    refunds_applied: Decimal
     items: list[ExpenseOut]
     total: Decimal
     by_category: dict[str, Decimal]

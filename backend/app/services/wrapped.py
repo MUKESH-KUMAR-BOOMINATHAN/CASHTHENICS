@@ -103,6 +103,15 @@ def _spending_stats(db: Session, user_id: int, start: date, end: date) -> dict:
     }
 
 
+def _net_stats(db, profile, start, end, stats):
+    # Purchase categories and individual transaction facts remain gross.
+    offset = B.refund_offset(db, profile, start, end, stats["spent"])
+    stats["refunds_applied"] = offset
+    stats["spent"] -= offset
+    stats["avg_per_day"] = B.q(stats["spent"] / max(1, stats["days"]))
+    return offset
+
+
 def _goal_stats(db: Session, user_id: int, start: date, end: date) -> dict:
     saved = db.execute(
         select(func.coalesce(func.sum(GoalContribution.amount), 0)).where(
@@ -178,6 +187,7 @@ def month_wrap(db: Session, user: User, profile: Profile, start: date | None) ->
 
     upto = min(plan.end, today)
     s = _spending_stats(db, user.id, plan.start, upto)
+    offset = _net_stats(db, profile, plan.start, upto, s)
     habit = H.period_stats(db, user, plan.start, upto)
     goals = _goal_stats(db, user.id, plan.start, upto)
 
@@ -186,13 +196,14 @@ def month_wrap(db: Session, user: User, profile: Profile, start: date | None) ->
     previous = None
     if prev:
         prev_spent = B.spent_between(db, user.id, prev["start"], prev["end"])
+        prev_spent -= B.refund_offset(db, profile, prev["start"], prev["end"], prev_spent)
         previous = {
             "label": prev["label"],
             "spent": prev_spent,
             "change_pct": (_pct(s["spent"] - prev_spent, prev_spent) if prev_spent > 0 else None),
         }
 
-    spendable = plan.spendable
+    spendable = plan.spendable - offset
     return {
         "kind": "month",
         "label": match["label"],
@@ -202,7 +213,7 @@ def month_wrap(db: Session, user: User, profile: Profile, start: date | None) ->
         "days_elapsed": s["days"],
         "days_total": (plan.end - plan.start).days + 1,
         "salary": plan.salary,
-        "credits": plan.credits,
+        "credits": plan.credits - offset,
         "fixed": plan.fixed,
         "savings_target": plan.savings_target,
         "spendable": spendable,
@@ -240,6 +251,9 @@ def year_wrap(db: Session, user: User, profile: Profile, year: int) -> dict:
             spendable = plan.spendable
             spent = B.spent_between(db, user.id, plan.start, plan.end)
         total_spendable += spendable
+        offset = B.refund_offset(db, profile, m["start"], m["end"], spent)
+        spent -= offset
+        spendable -= offset
         month_rows.append(
             {
                 "label": m["start"].strftime("%b"),
@@ -253,6 +267,7 @@ def year_wrap(db: Session, user: User, profile: Profile, year: int) -> dict:
         )
 
     s = _spending_stats(db, user.id, start, end) if end >= start else _spending_stats(db, user.id, start, start)
+    total_spendable -= _net_stats(db, profile, start, end, s)
     habit = H.period_stats(db, user, start, end)
     goals = _goal_stats(db, user.id, start, end)
     with_money = [r for r in month_rows if r["spent"] > 0]

@@ -61,6 +61,7 @@ class Profile(Base):
     savings_target: Mapped[Decimal] = mapped_column(Money, default=Decimal("0"))
     # Optional cap on the daily amount (0 = off). Edited only via the daily-plan endpoint.
     daily_limit: Mapped[Decimal] = mapped_column(Money, default=Decimal("0"))
+    refunds_reduce_spending: Mapped[bool] = mapped_column(Boolean, default=True)
     timezone: Mapped[str] = mapped_column(String(64), default="Asia/Kolkata")
     # Habit day ends at this local hour, so a 1 AM check-in counts for "yesterday".
     day_end_hour: Mapped[int] = mapped_column(Integer, default=4)

@@ -49,6 +49,17 @@ def fixed_costs(p: Profile) -> Decimal:
     return q((p.rent or ZERO) + (p.mess_cost or ZERO) + (p.other_fixed or ZERO))
 
 
+def refund_offset(db: Session, profile: Profile, start: date, end: date, gross: Decimal) -> Decimal:
+    """Reclassify receipts for display only. Unmatched excess stays in credits."""
+    if not profile.refunds_reduce_spending or gross <= ZERO:
+        return q(ZERO)
+    refunds = db.scalar(select(func.sum(Credit.amount)).where(
+        Credit.user_id == profile.user_id, Credit.deleted_at.is_(None),
+        Credit.kind == "Refund", Credit.received_on.between(start, end),
+    )) or ZERO
+    return q(min(gross, refunds))
+
+
 def spent_between(db: Session, user_id: int, start: date, end: date, category: str | None = None) -> Decimal:
     stmt = select(func.coalesce(func.sum(Expense.amount), 0)).where(
         Expense.user_id == user_id,
@@ -171,6 +182,7 @@ def budget_status(db: Session, user: User, profile: Profile, today: date | None 
     today = today or local_today(profile)
     plan = current_month(db, user, profile, today)
     spent = spent_between(db, user.id, plan.start, plan.end)
+    offset = refund_offset(db, profile, plan.start, plan.end, spent)
     spent_today = spent_between(db, user.id, today, today)
     spent_before_today = spent - spent_today
     days_total = (plan.end - plan.start).days + 1
@@ -195,7 +207,7 @@ def budget_status(db: Session, user: User, profile: Profile, today: date | None 
         state = "no_room"  # salary does not cover fixed costs + savings, or salary is 0
     elif money_left < 0:
         state = "over"
-    elif spent >= spendable * Decimal("0.85"):
+    elif spent > offset and spent - offset >= (spendable - offset) * Decimal("0.85"):
         state = "tight"
     else:
         state = "ok"
@@ -207,7 +219,9 @@ def budget_status(db: Session, user: User, profile: Profile, today: date | None 
         "days_left": days_left,
         "day_of_month": days_total - days_left + 1,
         "salary": plan.salary,
-        "credits": plan.credits,
+        "credits": plan.credits - offset,
+        "refunds_applied": offset,
+        "gross_spent": spent,
         "opening_adjustment": plan.opening_adjustment,
         "opening_mode": plan.opening_mode,
         "fixed": plan.fixed,
@@ -216,8 +230,8 @@ def budget_status(db: Session, user: User, profile: Profile, today: date | None 
         "other_fixed": q(profile.other_fixed),
         "savings_target": plan.savings_target,
         "savings_reserved": max(plan.savings_target, plan.contributed),
-        "spendable": spendable,
-        "spent": spent,
+        "spendable": spendable - offset,
+        "spent": spent - offset,
         "spent_today": spent_today,
         "money_left": money_left,
         "over_by": q(-money_left) if money_left < 0 else ZERO,

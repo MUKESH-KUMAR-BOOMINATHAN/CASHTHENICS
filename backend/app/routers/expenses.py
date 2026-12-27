@@ -97,9 +97,17 @@ def list_expenses(
     for r in rows:
         by_cat[r.category] = by_cat.get(r.category, 0) + r.amount
     total = B.q(sum((r.amount for r in rows), B.ZERO))
+    offset = B.ZERO
+    if not category:
+        profile = get_profile(db, user)
+        start, end = date_from or EARLIEST, date_to or local_today(profile)
+        if len(rows) == limit:
+            total = B.spent_between(db, user.id, start, end)
+        offset = B.refund_offset(db, profile, start, end, total)
     return ExpenseList(
         items=[ExpenseOut.model_validate(r) for r in rows],
-        total=total,
+        total=total - offset,
+        refunds_applied=B.q(offset),
         by_category={k: B.q(v) for k, v in sorted(by_cat.items(), key=lambda kv: kv[1], reverse=True)},
     )
 

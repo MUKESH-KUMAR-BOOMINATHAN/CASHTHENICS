@@ -14,7 +14,7 @@ const icons = {
   home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
   money: "M3 7h18v12H3zM3 11h18M7 15h3",
   habits: "M5 12l4 4L19 6",
-  wrapped: "M12 3l2.6 5.6L20 9.3l-4 4.1.9 5.8L12 16.6 7.1 19.2l.9-5.8-4-4.1 5.4-.7z",
+  profile: "M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a8 6 0 0 1 16 0v2Z",
 };
 
 function Icon({ d, active }: { d: string; active: boolean }) {
@@ -135,7 +135,7 @@ export default function Layout() {
           <Tab to="/money" label="Money" d={icons.money} />
           <QuickAdd />
           <Tab to="/habits" label="Habits" d={icons.habits} />
-          <Tab to="/wrapped" label="Wrapped" d={icons.wrapped} />
+          <Tab to="/settings" label="Profile" d={icons.profile} />
         </div>
       </nav>
     </div>

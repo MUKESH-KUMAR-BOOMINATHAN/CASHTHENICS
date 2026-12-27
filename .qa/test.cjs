@@ -241,6 +241,26 @@ const { chromium } = require("playwright-core"),
     await t("Reading · 15/30 min").waitFor();
     await p.getByLabel("More glasses").tap();
     await p.getByLabel("Water amount").getByText(/^4\/8/).waitFor();
+    await wheel("Credit", "Refund");
+    await digits("100.25");
+    await hit("Save credit");
+    await t("After ₹100.25 in refunds").waitFor();
+    await p.getByText(/Over by ₹900\.50/).waitFor();
+    await hit("Money");
+    await t("Net spent").waitFor();
+    await t("₹8,900.50").first().waitFor();
+    await p.getByRole("navigation").getByText("Profile").tap();
+    await p.getByLabel("Refunds", {exact:true}).selectOption("income");
+    await hit("Save changes");
+    await t("Your preferences are saved.").waitFor();
+    await hit("Home");
+    await p.getByText(/Over by ₹900\.50/).waitFor();
+    assert.equal(await t("After ₹100.25 in refunds").count(), 0);
+    await hit("Money");
+    await t("Total spent").waitFor();
+    await p.getByRole("navigation").getByText("Profile").tap();
+    await hit("View Wrapped and past recaps →");
+    await t("This month so far").waitFor();
     assert.deepEqual(errors, []);
     console.log("PASS", width);
   } catch (e) {

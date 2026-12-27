@@ -43,6 +43,8 @@ def update_profile(body: ProfileIn, user: CurrentUser, db: DB) -> ProfileOut:
         # Freeze closed months with the old numbers before anything changes.
         B.ensure_snapshots(db, user, profile)
     for field, value in body.model_dump(exclude={"opening"}).items():
+        if field == "refunds_reduce_spending" and field not in body.model_fields_set:
+            continue
         setattr(profile, field, value.strip() if isinstance(value, str) else value)
     if body.opening is not None:
         entry = body.opening

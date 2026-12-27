@@ -248,9 +248,9 @@ function buildSlides(d: Wrap, emoji: (k: string) => string): Slide[] {
     bg: BG.teal,
     body: (
       <>
-        <Kicker>You spent</Kicker>
+        <Kicker>{toNum(d.refunds_applied)>0 ? "You spent after refunds" : "You spent"}</Kicker>
         <Big>
-          <CountUp value={spent} format={(n) => rupees(Math.round(n))} />
+          <CountUp value={spent} format={(n) => rupees(n)} />
         </Big>
         {spendable > 0 ? (
           within ? (

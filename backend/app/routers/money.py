@@ -68,15 +68,17 @@ def budget_history(user: CurrentUser, db: DB) -> list[dict]:
     snaps = db.execute(
         select(BudgetSnapshot).where(BudgetSnapshot.user_id == user.id).order_by(BudgetSnapshot.month_start.desc())
     ).scalars()
-    return [
-        {
+    history = []
+    for s in snaps:
+        offset = B.refund_offset(db, profile, s.month_start, s.month_end, s.spent)
+        history.append({
             "month_start": s.month_start,
             "month_end": s.month_end,
-            "spendable": B.snapshot_plan(db, s).spendable,
-            "spent": s.spent,
-        }
-        for s in snaps
-    ]
+            "spendable": B.snapshot_plan(db, s).spendable - offset,
+            "spent": s.spent - offset,
+            "refunds_applied": offset,
+        })
+    return history
 
 
 @router.get("/budget/limits")

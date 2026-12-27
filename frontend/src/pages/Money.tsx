@@ -73,6 +73,7 @@ function CreditsTab() {
     <Card>
       <CardTitle>Credits this cycle</CardTitle>
       <p className="num text-3xl font-bold text-brand">{dash ? rupees(dash.budget.credits) : "…"}</p>
+      {dash && toNum(dash.budget.refunds_applied)>0 && <p className="mt-2 text-sm text-muted">{rupees(dash.budget.refunds_applied)} in refunds reduced spending instead.</p>}
       <p className="my-3 text-sm text-muted">Add money you’ve received. Salary is already included from Settings. Skip transfers between your accounts.</p>
       <form className="grid gap-3" onSubmit={e => { e.preventDefault(); void change(); }}
         onChange={() => { setKey(newClientId()); setMessage(""); }}>
@@ -173,11 +174,12 @@ function ExpensesTab() {
 
       {data && data.items.length > 0 && (
         <div className="flex items-baseline justify-between px-1">
-          <span className="text-muted">{category ? cat(category)?.label : "Total spent"}</span>
+          <span className="text-muted">{category ? cat(category)?.label : toNum(data.refunds_applied)>0 ? "Net spent" : "Total spent"}</span>
           <span className="num text-2xl font-bold">{rupees(data.total)}</span>
         </div>
       )}
 
+      {data && toNum(data.refunds_applied)>0 && <p className="text-sm text-muted">After {rupees(data.refunds_applied)} in refunds. Purchases and category totals show original amounts.</p>}
       {isLoading ? (
         <div className="flex flex-col gap-3">
           <Skeleton className="h-16" />
@@ -250,7 +252,8 @@ function PlanTab({ openGoal }: { openGoal: boolean }) {
             v={rupees(b.opening_adjustment)} />}
           <div className="border-t border-line" />
           <Line k="Free to spend" v={rupees(Math.max(toNum(b.spendable), 0))} strong />
-          <Line k={b.opening_mode ? "Logged expenses" : "Spent so far"} v={rupees(b.spent)} />
+          <Line k={toNum(b.refunds_applied)>0 ? "Net spent" : b.opening_mode ? "Logged expenses" : "Spent so far"} v={rupees(b.spent)} />
+          {toNum(b.refunds_applied)>0 && <p className="text-xs text-muted">Includes {rupees(b.refunds_applied)} off spending from refunds.</p>}
           <Line k={toNum(b.money_left) < 0 ? "Over plan by" : "Left"} v={rupees(Math.abs(toNum(b.money_left)))} strong />
         </dl>
         <p className="mt-3 text-xs text-faint">

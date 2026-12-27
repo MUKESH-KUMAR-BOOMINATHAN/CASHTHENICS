@@ -21,6 +21,7 @@ export interface Meta {
 }
 
 export interface Profile {
+  refunds_reduce_spending: boolean;
   display_name: string;
   monthly_salary: Money;
   salary_day: number;
@@ -49,6 +50,7 @@ export interface Expense {
 }
 
 export interface ExpenseList {
+  refunds_applied: Money;
   items: Expense[];
   total: Money;
   by_category: Record<string, Money>;
@@ -64,6 +66,8 @@ export interface Budget {
   day_of_month: number;
   salary: Money;
   credits: Money;
+  gross_spent: Money;
+  refunds_applied: Money;
   opening_mode: "spent" | "balance" | null;
   opening_adjustment: Money;
   fixed: Money;
@@ -203,6 +207,7 @@ export interface HabitPeriod {
 }
 
 interface WrapBase {
+  refunds_applied: Money;
   label: string;
   start: string;
   end: string;

@@ -1,0 +1,1 @@
+ALTER TABLE profiles ADD COLUMN refunds_reduce_spending BOOLEAN NOT NULL DEFAULT TRUE;

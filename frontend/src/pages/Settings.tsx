@@ -28,7 +28,7 @@ export default function Settings() {
   return (
     <div>
       <PageHeader
-        title="Settings"
+        title="Profile"
         subtitle={me.email}
         action={
           <button onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate("/", { replace: true }))} className="min-h-11 shrink-0 px-2 font-semibold text-brand">
@@ -38,6 +38,7 @@ export default function Settings() {
       />
       <div className="flex flex-col gap-4 px-4">
         <WheelSettings id={me.id} />
+        <ButtonLink to="/wrapped" variant="secondary">View Wrapped and past recaps →</ButtonLink>
         <ProfileCard />
 
         <InstallSettingsCard />
@@ -151,6 +152,7 @@ function ProfileCard() {
     mess_cost: z(p.mess_cost),
     other_fixed: z(p.other_fixed),
     savings_target: z(p.savings_target),
+    refunds_reduce_spending: p.refunds_reduce_spending ?? true,
     day_end_hour: p.day_end_hour,
   });
   const [busy, setBusy] = useState(false);
@@ -184,7 +186,7 @@ function ProfileCard() {
       await qc.invalidateQueries({ queryKey: keys.me });
       await refreshAll();
       setDirty(false);
-      toast({ message: "Saved. Your budget is updated from this month on." });
+        toast({ message: "Your preferences are saved." });
     } catch (e) {
       toast({ message: errorMessage(e) });
     } finally {
@@ -220,6 +222,18 @@ function ProfileCard() {
           {spendable >= 0 ? `Free to spend each month: ${rupees(spendable)}` : "Fixed costs and savings are more than your salary."}
         </p>
         <div>
+          <label htmlFor="refunds" className="mb-1.5 block text-sm font-medium text-muted">Refunds</label>
+          <select id="refunds" value={f.refunds_reduce_spending ? "reduce" : "income"}
+            onChange={e=>setF(cur=>({...cur,refunds_reduce_spending:e.target.value==="reduce"}))}
+            className="min-h-13 w-full rounded-2xl border border-line bg-surface px-4">
+            <option value="reduce">Reduce expenses</option>
+            <option value="income">Count as income</option>
+          </select>
+          <p className="mt-2 text-sm text-muted">{f.refunds_reduce_spending
+            ? "Refunds lower spending in the period received. Anything above spending counts as credit."
+            : "Refunds add to credits. Spending stays at the original purchase amount."} This changes current and past reports. Your balance stays the same.</p>
+        </div>
+        <div>
           <label htmlFor="dayend" className="mb-1.5 block text-sm font-medium text-muted">
             My day ends at
           </label>
@@ -235,7 +249,7 @@ function ProfileCard() {
         <Button block loading={busy} disabled={!dirty} onClick={save}>
           Save changes
         </Button>
-        <p className="text-xs text-faint">Changes apply from the current budget month. Past months keep their numbers.</p>
+        <p className="text-xs text-faint">Salary and fixed cost changes apply from the current budget month.</p>
       </div>
     </Card>
   );

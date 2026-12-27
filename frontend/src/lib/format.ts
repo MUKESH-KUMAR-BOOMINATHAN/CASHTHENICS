@@ -52,6 +52,11 @@ export function parseISO(s: string): Date {
   return new Date(y, m - 1, d);
 }
 
+/** Use the profile-local calendar date from the dashboard, independent of payday. */
+export function showMonthEndWrapped(today: string): boolean {
+  return parseISO(today).getDate() >= 26;
+}
+
 export function addDays(iso: string, n: number): string {
   const d = parseISO(iso);
   d.setDate(d.getDate() + n);
