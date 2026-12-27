@@ -8,7 +8,7 @@ it("keeps a short tap available for adding an expense", () => {
   const show = vi.fn();
   const hold = createHold(show);
   hold.start(0, 0);
-  vi.advanceTimersByTime(499);
+  vi.advanceTimersByTime(299);
   hold.stop();
   vi.runAllTimers();
   expect(show).not.toHaveBeenCalled();

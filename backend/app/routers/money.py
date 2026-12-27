@@ -241,11 +241,19 @@ def delete_goal(goal_id: int, user: CurrentUser, db: DB) -> Response:
 
 
 @router.post("/goals/{goal_id}/contributions", status_code=201)
-def add_contribution(goal_id: int, body: ContributionIn, user: CurrentUser, db: DB) -> dict:
+def add_contribution(goal_id: int, body: ContributionIn, user: CurrentUser, db: DB, response: Response) -> dict:
     # Serialize contributions across all of this user's goals on PostgreSQL.
     profile = db.execute(select(Profile).where(Profile.user_id == user.id).with_for_update()).scalar_one()
     g = _own_goal(db, user.id, goal_id)
     today = local_today(profile)
+    if body.client_id:
+        previous = db.scalar(select(GoalContribution).where(
+            GoalContribution.user_id == user.id, GoalContribution.client_id == body.client_id))
+        if previous:
+            if previous.goal_id != g.id or previous.amount != body.amount:
+                raise HTTPException(409, "This entry has already been saved with different details.")
+            response.status_code = 200
+            return goal_view(db, g, today, profile)
     saved = sum((c.amount for c in db.execute(select(GoalContribution).where(GoalContribution.goal_id == g.id)).scalars()), B.ZERO)
     if saved + body.amount < 0:
         raise HTTPException(422, "You can't take out more than you've saved in this goal.")
@@ -254,7 +262,8 @@ def add_contribution(goal_id: int, body: ContributionIn, user: CurrentUser, db: 
         available = plan.available_to_save(B.spent_between(db, user.id, plan.start, plan.end))
         if body.amount > available:
             raise HTTPException(422, f"Only ₹{available:.2f} is available to save this salary cycle.")
-    db.add(GoalContribution(goal_id=g.id, user_id=user.id, amount=body.amount, contributed_on=today))
+    db.add(GoalContribution(goal_id=g.id, user_id=user.id, amount=body.amount, contributed_on=today,
+                            client_id=body.client_id))
     db.flush()
     if saved + body.amount >= g.target_amount and g.completed_at is None:
         g.completed_at = datetime.now(timezone.utc)

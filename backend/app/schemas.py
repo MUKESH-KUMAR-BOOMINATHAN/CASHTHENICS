@@ -107,6 +107,7 @@ class MeOut(BaseModel):
 
 # ---------- expenses ----------
 class CreditIn(BaseModel):
+    note: str = Field(default="", max_length=200)
     client_id: str = Field(min_length=1, max_length=80)
     amount: PosMoney
     kind: Literal["Bonus", "Freelance", "Cashback", "Refund", "Gift", "Interest", "Other"]
@@ -203,6 +204,7 @@ class GoalPatch(BaseModel):
 
 
 class ContributionIn(BaseModel):
+    client_id: str | None = Field(default=None, min_length=1, max_length=80)
     amount: AnyMoney
 
     @field_validator("amount")

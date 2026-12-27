@@ -1,87 +1,368 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
+import { api, errorMessage } from "../lib/api";
 import { tap } from "../lib/haptics";
 import { createHold } from "../lib/hold";
-import { useAddExpense } from "./AddExpense";
+import { useDashboard, useGoals, useHabits, useMe, useMeta, useRefreshAll } from "../lib/queries";
+import { choices, increment, loadLayout, sector, slots, symbols, type Group, type Item } from "../lib/wheel";
+import type { Habit, HabitSummary } from "../lib/types";
+import { ActionFan } from "./ActionFan";
+import { WheelEntry } from "./WheelEntry";
+import { useToast } from "./Toast";
 
+type Fan = { group: Group | null; index: number; bottom: number; width: number };
 export default function QuickAdd() {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const navigate = useNavigate();
-  const { openAdd } = useAddExpense();
-  function show() {
-    tap(18);
-    dialog.current?.showModal();
+  const id = useMe().data!.id;
+  const [layout, setLayout] = useState(() => loadLayout(id));
+  const habits = useHabits().data,
+    goals = useGoals().data,
+    meta = useMeta().data,
+    today = useDashboard().data?.today;
+  const lists = choices(meta, habits?.habits ?? [], goals ?? [], layout);
+  const refresh = useRefreshAll(),
+    toast = useToast(),
+    navigate = useNavigate();
+  const [entry, setEntry] = useState<{ group: Group; key: string }>();
+  const [fan, render] = useState<Fan>();
+  const current = useRef<Fan | undefined>(undefined);
+  const button = useRef<HTMLButtonElement>(null);
+  const dwell = useRef<number | undefined>(undefined);
+  const pointer = useRef<number | undefined>(undefined);
+  const pending = useRef(false);
+  const saving = useRef(false);
+  const root = layout.order.map((key) => ({ key, label: key, icon: symbols[key] }));
+  const options = (g: Group | null): Item[] => (g ? slots(layout, g, lists[g]) : root);
+  const buzz = (ms: number) => {
+    if (layout.vibration) tap(ms);
+  };
+  function update(next?: Fan) {
+    window.clearTimeout(dwell.current);
+    current.current = next;
+    render(next);
   }
-  const [hold] = useState(() => createHold(show));
+  function open(group: Group | null = null) {
+    const rect = button.current!.getBoundingClientRect();
+    update({
+      group,
+      index: -1,
+      bottom: window.innerHeight - rect.top - rect.height / 2,
+      width: Math.min(448, innerWidth, innerHeight * 1.2),
+    });
+    buzz(16);
+  }
+  const show = useRef(open);
+  show.current = open;
+  const [hold] = useState(() => createHold(() => show.current()));
+  const back = useRef(() => {});
+  back.current = () => {
+    if (saving.current) return;
+    hold.cancel();
+    pointer.current = undefined;
+    if (entry) {
+      setEntry(undefined);
+      open(entry.group);
+    } else if (current.current?.group) open();
+    else update();
+  };
+  // Keep a single history marker for the whole interaction. A phone Back
+  // gesture consumes one level, even if the user opened it by dragging.
+  const visible = !!fan || !!entry;
   useEffect(() => {
-    window.addEventListener("blur", hold.cancel);
+    if (!visible) return;
+    const marker = { ...history.state, ctWheel: Math.random() };
+    history.pushState(marker, "");
+    const pop = () => {
+      back.current();
+      if (current.current || saving.current) history.pushState(marker, "");
+    };
+    window.addEventListener("popstate", pop);
+    return () => {
+      window.removeEventListener("popstate", pop);
+      if (history.state?.ctWheel === marker.ctWheel) history.back();
+    };
+  }, [visible]);
+  useEffect(() => {
+    function reload() {
+      setLayout(loadLayout(id));
+    }
+    function cancel() {
+      hold.cancel();
+      pointer.current = undefined;
+      update();
+    }
+    function esc(e: KeyboardEvent) {
+      if (e.key === "Escape" && current.current) back.current();
+    }
+    window.addEventListener("ct-wheel", reload);
+    window.addEventListener("blur", cancel);
+    window.addEventListener("keydown", esc);
     return () => {
       hold.stop();
-      window.removeEventListener("blur", hold.cancel);
+      window.clearTimeout(dwell.current);
+      window.removeEventListener("ct-wheel", reload);
+      window.removeEventListener("blur", cancel);
+      window.removeEventListener("keydown", esc);
     };
-  }, [hold]);
+  }, [id, hold]);
+  useEffect(() => {
+    if (!fan) return;
+    const old = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = old;
+    };
+  }, [!!fan]);
 
-  const actions = [
-    { label: "Expense", hint: "Money you spent", icon: "↗", run: () => openAdd() },
-    { label: "Credit", hint: "Money you received", icon: "↙", run: () => {
-      navigate("/money?tab=credits");
-      window.scrollTo(0, 0);
-    } },
-    { label: "Habit", hint: "Start tracking a routine", icon: "✓", run: () => navigate("/habits?add=1") },
-  ];
-
+  async function log(h: Habit) {
+    if (pending.current) return;
+    pending.current = true;
+    try {
+      const data = await api<HabitSummary>("/habits");
+      const latest = data.habits.find((i) => i.id === h.id);
+      if (!latest) throw new Error("Habit unavailable");
+      const before = latest.today_value;
+      if (h.kind === "bool" && before) {
+        toast({ message: h.name + " already complete today." });
+        return;
+      }
+      const value = h.kind === "bool" ? 1 : Number(((before ?? 0) + increment(layout, h)).toFixed(6));
+      const url = "/habits/" + h.id + "/logs/" + data.today;
+      await api(url, { method: "PUT", body: { value } });
+      void refresh();
+      toast({
+        message: h.name + " · " + (h.kind === "bool" ? "Done" : value + "/" + h.target + " " + h.unit),
+        duration: 5000,
+        action: {
+          label: "Undo",
+          onClick: async () => {
+            try {
+              const fresh = await api<HabitSummary>("/habits");
+              if (
+                fresh.today !== data.today ||
+                fresh.habits.find((i) => i.id === h.id)?.today_value !== value
+              ) {
+                toast({ message: "This habit has changed. Check it in Habits." });
+                return;
+              }
+              await api(
+                url,
+                before === null ? { method: "DELETE" } : { method: "PUT", body: { value: before } },
+              );
+              void refresh();
+              toast({ message: "Undone." });
+            } catch (e) {
+              toast({ message: errorMessage(e) });
+            }
+          },
+        },
+      });
+    } catch (e) {
+      toast({ message: errorMessage(e) });
+    } finally {
+      pending.current = false;
+    }
+  }
+  function pick(group: Group, item?: Item) {
+    update();
+    if (item?.habit) {
+      void log(item.habit);
+      return;
+    }
+    if (group === "Habits") {
+      navigate(item?.key === "new" ? "/habits?add=1" : "/habits", { replace: true });
+      return;
+    }
+    if (group === "Savings" && (item?.key === "new" || !lists.Savings.length)) {
+      navigate("/money?tab=plan&goal=1", { replace: !!current.current || !!history.state?.ctWheel });
+      return;
+    }
+    if (!today || !lists[group].length) {
+      toast({ message: "Still loading. Try again in a moment." });
+      return;
+    }
+    setEntry({ group, key: item && item.key !== "more" ? item.key : "" });
+  }
+  function shortcut() {
+    const h = habits?.habits.find((i) => "habit:" + i.id === layout.tap);
+    buzz(8);
+    if (h) void log(h);
+    else if (layout.tap.startsWith("habit:") || layout.tap === "Habits") open("Habits");
+    else pick(layout.tap as Group);
+  }
+  function choose(index: number) {
+    const state = current.current;
+    if (!state) return;
+    const item = options(state.group)[index];
+    if (!item) return;
+    if (!state.group) open(item.key as Group);
+    else pick(state.group, item);
+  }
+  function move(x: number, y: number) {
+    const state = current.current;
+    if (!state) {
+      hold.move(x, y);
+      return;
+    }
+    const dx = x - innerWidth / 2,
+      up = innerHeight - state.bottom - y;
+    if (state.group && Math.hypot(dx, up) < Math.max(36, state.width * 0.15)) {
+      open();
+      return;
+    }
+    const index = sector(dx, up, options(state.group).length);
+    if (index === state.index) return;
+    update({ ...state, index });
+    if (index < 0) return;
+    buzz(6);
+    if (!state.group) {
+      // Let the thumb settle before changing the available targets.
+      dwell.current = window.setTimeout(() => {
+        const group = root[index].key;
+        // Require deliberate movement on the second ring before logging anything.
+        update({ ...state, group, index: -1 });
+        buzz(12);
+      }, 175);
+    }
+  }
+  const items = options(fan?.group ?? null),
+    active = items[fan?.index ?? -1],
+    h = active?.habit;
   return (
     <div className="flex flex-1 flex-col items-center">
       <button
-        aria-label="Add expense"
-        title="Tap for expense or hold for more options"
-        className="-mt-6 grid h-14 w-14 touch-manipulation select-none place-items-center rounded-full bg-brand text-brand-ink shadow-lg ring-4 ring-bg active:scale-95"
-        onPointerDown={e => {
+        ref={button}
+        aria-label={"Quick add: " + (layout.tap.startsWith("habit:") ? "log habit" : layout.tap)}
+        title="Tap for shortcut or hold and slide"
+        className="-mt-6 grid size-14 touch-none select-none place-items-center rounded-full bg-brand text-brand-ink shadow-lg ring-4 ring-bg outline-2 outline-offset-2 outline-brand/40 active:scale-95"
+        style={{ WebkitTouchCallout: "none" } as React.CSSProperties}
+        onPointerDown={(e) => {
           if (!e.isPrimary || e.button !== 0) return;
+          pointer.current = e.pointerId;
           e.currentTarget.setPointerCapture(e.pointerId);
           hold.start(e.clientX, e.clientY);
         }}
-        onPointerMove={e => { if (e.isPrimary) hold.move(e.clientX, e.clientY); }}
-        onPointerUp={hold.stop}
-        onPointerCancel={hold.cancel}
-        onLostPointerCapture={hold.stop}
-        onContextMenu={e => e.preventDefault()}
-        onClick={e => {
-          if (hold.allowClick(e.detail)) {
-            tap();
-            openAdd();
+        onPointerMove={(e) => {
+          if (e.pointerId === pointer.current) move(e.clientX, e.clientY);
+        }}
+        onPointerUp={(e) => {
+          if (pointer.current !== e.pointerId) return;
+          pointer.current = undefined;
+          hold.stop();
+          const state = current.current;
+          if (!state) return;
+          if (state.index >= 0) choose(state.index);
+          else update();
+        }}
+        onPointerCancel={() => {
+          pointer.current = undefined;
+          hold.cancel();
+          update();
+        }}
+        onLostPointerCapture={() => {
+          if (pointer.current !== undefined) {
+            pointer.current = undefined;
+            hold.cancel();
+            update();
           }
         }}
+        onContextMenu={(e) => e.preventDefault()}
+        onClick={(e) => {
+          if (hold.allowClick(e.detail)) shortcut();
+        }}
       >
-        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden>
+        <svg
+          width="28"
+          height="28"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+          aria-hidden
+        >
           <path d="M12 5v14M5 12h14" />
         </svg>
       </button>
-      <button aria-haspopup="dialog" aria-label="More add options" onClick={show}
-        className="min-h-6 w-full text-[11px] font-semibold text-brand">More ▴</button>
-      <dialog ref={dialog} aria-labelledby="quick-title"
-        className="fixed inset-x-0 bottom-24 top-auto mx-auto my-0 w-[90%] max-w-sm rounded-3xl bg-surface p-0 text-inherit shadow-xl backdrop:bg-black/45"
-        onPointerDown={e => { if (e.target === e.currentTarget) dialog.current?.close(); }}>
-        <div className="p-4">
-          <div className="flex items-center justify-between pl-2">
-            <h2 id="quick-title" className="text-lg font-bold">Quick add</h2>
-            <button aria-label="Close" className="h-11 w-11 text-2xl text-muted" onClick={() => dialog.current?.close()}>×</button>
-          </div>
-          {actions.map(action => (
-            <button key={action.label} onClick={() => {
-              dialog.current?.close();
-              tap();
-              action.run();
-            }} className="flex w-full items-center gap-3 rounded-2xl p-3 text-left hover:bg-brand-soft active:bg-brand-soft">
-              <span aria-hidden className="grid h-11 w-11 place-items-center rounded-full bg-brand-soft text-xl font-bold text-brand">{action.icon}</span>
-              <span className="flex-1 font-semibold">{action.label}
-                <span className="block text-sm font-normal text-muted">{action.hint}</span>
-              </span>
-              <span aria-hidden className="text-xl text-muted">›</span>
+      <button
+        className="min-h-6 w-full text-[11px] font-semibold text-brand"
+        aria-label="Open action wheel"
+        onClick={() => open()}
+      >
+        Hold ▴
+      </button>
+      {fan &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[80] bg-black/65 backdrop-blur-[2px] text-white touch-none select-none"
+            onPointerDown={(e) => {
+              if (e.target === e.currentTarget) update();
+            }}
+          >
+            <div
+              className="absolute left-1/2 -translate-x-1/2"
+              style={{ bottom: fan.bottom, width: fan.width }}
+            >
+              <div className="mb-6 text-center px-4" aria-live="polite">
+                <p className="font-extrabold text-3xl break-words">
+                  {active?.label || fan.group || "Quick add"}
+                </p>
+                {h && (
+                  <p className="font-semibold">
+                    {h.today_value ?? 0} / {h.target} {h.unit}
+                  </p>
+                )}
+                <p className="text-sm mt-1">
+                  {!active
+                    ? "Slide or tap to choose"
+                    : !fan.group
+                      ? "Hold here for shortcuts"
+                      : h
+                        ? "Release · " + active.hint
+                        : active.key === "new" || active.key === "more"
+                          ? "Release to open"
+                          : "Release to enter amount"}
+                </p>
+                {fan.group && (
+                  <button
+                    className="mt-2 rounded-full bg-white/15 px-4 py-2 text-sm font-semibold"
+                    onClick={() => open()}
+                  >
+                    ← Back to actions
+                  </button>
+                )}
+              </div>
+              <div key={fan.group ?? "root"} className="wheel-enter">
+                <ActionFan
+                  items={items}
+                  index={fan.index}
+                  group={fan.group}
+                  choose={choose}
+                  back={() => open()}
+                />
+              </div>
+            </div>
+            <button
+              aria-label="Cancel"
+              onClick={() => update()}
+              className="absolute left-1/2 -translate-x-1/2 translate-y-1/2 rounded-full bg-[#095b52] text-white size-14 text-3xl ring-2 ring-white"
+              style={{ bottom: fan.bottom }}
+            >
+              ×
             </button>
-          ))}
-        </div>
-      </dialog>
+          </div>,
+          document.body,
+        )}
+      {entry && today && (
+        <WheelEntry
+          group={entry.group}
+          initial={entry.key}
+          items={lists[entry.group]}
+          today={today}
+          savingRef={saving}
+          back={() => back.current()}
+          close={() => setEntry(undefined)}
+        />
+      )}
     </div>
   );
 }

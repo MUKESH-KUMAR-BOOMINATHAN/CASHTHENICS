@@ -34,7 +34,7 @@ export default function Money() {
   );
 }
 
-type Credit = { id: number; amount: string; kind: string; received_on: string };
+type Credit = { id: number; amount: string; kind: string; received_on: string; note: string };
 
 function CreditsTab() {
   const { data: dash } = useDashboard();
@@ -95,7 +95,7 @@ function CreditsTab() {
       {history.isError ? <Button variant="secondary" onClick={() => history.refetch()}>Retry loading credits</Button>
         : history.isLoading ? <Skeleton className="h-12" /> : !history.data?.length ? <p>No credits recorded yet.</p>
         : history.data.map(c => <div key={c.id} className="flex items-center justify-between gap-2 border-b border-line py-2">
-          <div>{c.kind}<p className="text-sm text-muted">{c.received_on}</p></div>
+          <div className="min-w-0 break-words">{c.kind}<p className="text-sm text-muted">{c.received_on}</p>{c.note && <p className="text-sm">{c.note}</p>}</div>
           <strong className="num text-brand">+{rupees(c.amount)}</strong>
           <Button variant="ghost" disabled={busy} onClick={() => change(c.id)}>Remove</Button>
         </div>)}
@@ -228,6 +228,7 @@ function PlanTab({ openGoal }: { openGoal: boolean }) {
   const { data: b } = useQuery({ queryKey: keys.budget, queryFn: () => api<Budget & { limits: LimitRow[] }>("/budget/current") });
   const { data: goals, isLoading } = useGoals();
   const [goalSheet, setGoalSheet] = useState(openGoal);
+  useEffect(() => { if (openGoal) setGoalSheet(true); }, [openGoal]);
   const [limitsOpen, setLimitsOpen] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
   const [active, setActive] = useState<Goal | null>(null);

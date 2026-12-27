@@ -20,7 +20,7 @@ export function createHold(onHold: () => void) {
       timer = setTimeout(() => {
         cancel();
         onHold();
-      }, 500);
+      }, 300);
     },
     move(x: number, y: number) {
       if (timer !== undefined && Math.hypot(x - startX, y - startY) > 12) cancel();

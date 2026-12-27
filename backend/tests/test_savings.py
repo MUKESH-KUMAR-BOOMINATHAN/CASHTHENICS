@@ -26,3 +26,13 @@ def test_no_room_is_not_within_plan_when_spending(client):
     year = client.get("/api/wrapped/year", headers=h, params={"year": month["start"][:4]}).json()
     assert year["months_within_plan"] == 0
     assert year["under_by"] == "-1.00"
+
+
+def test_wheel_contribution_retries(client, auth):
+    url = goal(client, auth, "Trip")
+    entry = {"amount": "75.50", "client_id": "one-tap"}
+    assert client.post(url, headers=auth, json=entry).status_code == 201
+    retry = client.post(url, headers=auth, json=entry)
+    assert retry.status_code == 200
+    assert retry.json()["saved"] == "75.50"
+    assert client.post(url, headers=auth, json={**entry, "amount": "80"}).status_code == 409

@@ -6,9 +6,10 @@ from tests.test_savings import goal
 
 def test_credit_is_separate_from_spending_and_retry_safe(client, auth):
     today = client.get("/api/dashboard", headers=auth).json()["today"]
-    data = dict(amount="50.25", kind="Bonus", received_on=today, client_id="test")
+    data = dict(amount="50.25", kind="Bonus", received_on=today, client_id="test", note="December")
     first = client.post("/api/credits", json=data, headers=auth)
     assert first.status_code == 201
+    assert client.get("/api/credits", headers=auth).json()[0]["note"] == "December"
     assert client.post("/api/credits", json=data, headers=auth).status_code == 200
     assert client.post("/api/credits", json={**data, "amount": "80"}, headers=auth).status_code == 409
     for url in ("/api/budget/current", "/api/wrapped/month"):

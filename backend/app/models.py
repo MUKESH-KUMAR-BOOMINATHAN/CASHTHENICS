@@ -110,6 +110,7 @@ class Credit(Base):
     amount: Mapped[Decimal] = mapped_column(Money)
     kind: Mapped[str] = mapped_column(String(24))
     received_on: Mapped[date] = mapped_column(Date)
+    note: Mapped[str] = mapped_column(String(200), default="")
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
@@ -188,6 +189,8 @@ class Goal(Base):
 
 class GoalContribution(Base):
     __tablename__ = "goal_contributions"
+    __table_args__ = (UniqueConstraint("user_id", "client_id", name="uq_goal_contribution_client"),)
+    client_id: Mapped[str | None] = mapped_column(String(80))
     id: Mapped[int] = mapped_column(primary_key=True)
     goal_id: Mapped[int] = mapped_column(ForeignKey("goals.id", ondelete="CASCADE"), index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)

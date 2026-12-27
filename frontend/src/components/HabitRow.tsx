@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "../lib/api";
 import { celebrate, tap } from "../lib/haptics";
-import { useRefreshAll } from "../lib/queries";
+import { useMe, useRefreshAll } from "../lib/queries";
+import { increment, loadLayout } from "../lib/wheel";
 import type { Habit } from "../lib/types";
 import { useToast } from "./Toast";
 
@@ -15,18 +16,14 @@ const MILESTONES: Record<number, string> = {
   100: "100 days! 🏆",
 };
 
-function step(h: Habit): number {
-  if (h.target >= 1000) return 500;
-  if (h.target >= 100) return 10;
-  if (h.target <= 3) return 0.5;
-  return 1;
-}
 
 /**
  * One habit with its control. Every tap saves on its own (no Save button).
  * Number habits batch rapid taps into one request.
  */
 export function HabitRow({ habit, day, compact }: { habit: Habit; day: string; compact?: boolean }) {
+  const id = useMe().data!.id;
+  const step = () => increment(loadLayout(id), habit);
   const isToday = habit.last7[habit.last7.length - 1]?.date === day;
   const dayLog = habit.last7.find((d) => d.date === day);
   const serverValue = isToday ? habit.today_value : (dayLog?.value ?? null);
@@ -93,7 +90,7 @@ export function HabitRow({ habit, day, compact }: { habit: Habit; day: string; c
         <button
           onClick={() => {
             tap(6);
-            setAndSave(Math.max(0, (value ?? 0) - step(habit)), true);
+            setAndSave(Number(Math.max(0, (value ?? 0) - step()).toFixed(6)), true);
           }}
           disabled={!value}
           aria-label={`Less ${habit.unit || habit.name}`}
@@ -108,7 +105,7 @@ export function HabitRow({ habit, day, compact }: { habit: Habit; day: string; c
         <button
           onClick={() => {
             tap(10);
-            setAndSave((value ?? 0) + step(habit), true);
+            setAndSave(Number(((value ?? 0) + step()).toFixed(6)), true);
           }}
           aria-label={`More ${habit.unit || habit.name}`}
           className={`grid h-10 w-10 place-items-center rounded-full text-xl font-bold active:opacity-80 min-[380px]:h-11 min-[380px]:w-11 ${
@@ -146,5 +143,5 @@ export function HabitRow({ habit, day, compact }: { habit: Habit; day: string; c
 }
 
 function fmt(n: number): string {
-  return n >= 1000 ? n.toLocaleString("en-IN") : String(Math.round(n * 10) / 10);
+  return n.toLocaleString("en-IN", {maximumFractionDigits: 2});
 }
