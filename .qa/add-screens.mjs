@@ -29,6 +29,8 @@ const results = [];
 const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ? "PASS" : "FAIL"} ${name}${ok ? "" : "  " + JSON.stringify(detail)}`); };
 
 await send("Page.enable");
+// Reduced motion turns off the sheet slide-up (index.css), so positions are measured without racing an animation.
+await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
 await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 await send("Page.navigate", { url: base + "/" });
 await sleep(2500);
@@ -51,6 +53,7 @@ for (const [w, h] of sizes) {
   await tapSel(`() => document.querySelector('[role=button][aria-label="Food delivery"]')`);
   await sleep(1200);
   const k = await js(`(() => {
+    document.getAnimations().forEach((a) => a.finish()); // headless Edge can pause animations; measure the final layout
     const save = [...document.querySelectorAll('button')].find(b => /Save expense/.test(b.innerText));
     const zero = [...document.querySelectorAll('button')].find(b => b.getAttribute('aria-label') === '0');
     if (!save || !zero) return { found: false };
@@ -71,6 +74,7 @@ for (const [w, h] of sizes) {
     const top = s ? Math.round(s.getBoundingClientRect().top) : null;
     if (top !== null && top === last) { clearInterval(t); res(top); } last = top; if (++n > 40) { clearInterval(t); res(null); } }, 150); })`);
   const e = await js(`(() => {
+    document.getAnimations().forEach((a) => a.finish()); // headless Edge can pause animations; measure the final layout
     const save = [...document.querySelectorAll('[role=dialog] button')].find(b => /Save/.test(b.innerText));
     if (!save) return { found: false, dialog: !!document.querySelector('[role=dialog]'), path: location.pathname };
     const s = save.getBoundingClientRect();

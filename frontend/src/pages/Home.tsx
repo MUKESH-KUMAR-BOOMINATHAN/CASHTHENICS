@@ -4,6 +4,7 @@ import { friendlyDate, plural, rupees, shortDate, showMonthEndWrapped, toNum } f
 import { useDashboard, useMeta, useRefreshAll } from "../lib/queries";
 import type { Budget, Dashboard, PocketToday } from "../lib/types";
 import { useAddExpense } from "../components/AddExpense";
+import { QuickExpense } from "../components/QuickExpense";
 import { CategoryBars, DailyBars } from "../components/Charts";
 import { HabitRow } from "../components/HabitRow";
 import { InstallNudge } from "../components/InstallHelper";
@@ -46,6 +47,8 @@ function HomeView({ d }: { d: Dashboard }) {
       </header>
 
       <BudgetHero b={d.budget} alerts={d.alerts} />
+
+      <QuickExpense today={d.today} spentToday={d.budget.spent_today} />
 
       {showMonthEndWrapped(d.today) && (
         <WrappedTeaser

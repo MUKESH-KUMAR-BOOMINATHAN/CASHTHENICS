@@ -223,7 +223,8 @@ const { chromium } = require("playwright-core"),
     await p.getByLabel("Single tap").selectOption("Credit");
     await p.getByLabel("Move Expense right").tap();
     await shot("layout");
-    await hit("Save layout");
+    // Settings save instantly now (no "Save layout" button); wait for the confirmation.
+    await p.getByText("Saved ✓").waitFor();
     await p.reload();
     await plus.tap();
     await p.getByLabel("Credit source").waitFor();

@@ -1,11 +1,12 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, errorMessage, NetworkError } from "../lib/api";
+import { api, errorMessage } from "../lib/api";
+import { addExpense, savedMessage } from "../lib/expenses";
 import { addDays, cleanAmountInput, isoDate, rupees, toNum } from "../lib/format";
 import { success, tap } from "../lib/haptics";
-import { enqueue, newClientId } from "../lib/offline";
+import { newClientId } from "../lib/offline";
 import { keys, recentCategories, rememberCategory, useMeta, useRefreshAll } from "../lib/queries";
-import type { Budget, Dashboard, Expense } from "../lib/types";
+import type { Dashboard, Expense } from "../lib/types";
 import { Button, Chip, Sheet } from "./ui";
 import { useToast } from "./Toast";
 
@@ -106,37 +107,22 @@ function ExpenseForm({ editing, preset, onDone }: { editing?: Expense; preset?: 
     try {
       if (editing) {
         await api(`/expenses/${editing.id}`, { method: "PATCH", body });
-      } else {
-        await api("/expenses", { method: "POST", body: { ...body, client_id: clientId.current } });
-      }
-      rememberCategory(category);
-      success();
-      onDone();
-      await refreshAll();
-      if (!editing) {
-        const b = await api<Budget>("/budget/current").catch(() => null);
-        const label = meta?.categories.find((c) => c.key === category)?.label ?? "";
-        toast({
-          message:
-            b && date === today && b.state !== "no_room"
-              ? toNum(b.left_today) >= 0
-                ? `Saved ${rupees(amount)} ${label.toLowerCase()}. ${rupees(b.left_today)} left for today.`
-                : `Saved ${rupees(amount)}. Today's a bit over plan — that's okay, tomorrow resets.`
-              : `Saved ${rupees(amount)} ${label.toLowerCase()}.`,
-        });
-      } else {
-        toast({ message: "Changes saved." });
-      }
-    } catch (e) {
-      if (e instanceof NetworkError && !editing) {
-        enqueue({ client_id: clientId.current, amount, category, note: note.trim(), spent_on: date, queued_at: Date.now() });
         rememberCategory(category);
         success();
         onDone();
-        toast({ message: "Saved on your phone. It'll sync when you're back online." });
+        await refreshAll();
+        toast({ message: "Changes saved." });
       } else {
-        setError(errorMessage(e));
+        // Shared with the Home card: server save, or kept on the phone when offline.
+        const result = await addExpense(body, clientId.current);
+        success();
+        onDone();
+        if (result === "saved") await refreshAll();
+        const label = meta?.categories.find((c) => c.key === category)?.label ?? "";
+        toast({ message: await savedMessage(result, amount, label, date, today) });
       }
+    } catch (e) {
+      setError(errorMessage(e));
     } finally {
       setSaving(false);
     }
