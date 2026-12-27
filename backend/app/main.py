@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from .config import get_settings
 from .db import Base, engine
-from .routers import auth, dashboard, expenses, habits, me, money
+from .routers import auth, brevo, dashboard, expenses, habits, me, money
 
 log = logging.getLogger("cashthenics")
 
@@ -31,7 +31,7 @@ app = FastAPI(
     openapi_url="/api/openapi.json" if settings.env != "prod" else None,
 )
 
-for r in (auth.router, me.router, expenses.router, habits.router, money.router, dashboard.router):
+for r in (auth.router, brevo.router, me.router, expenses.router, habits.router, money.router, dashboard.router):
     app.include_router(r)
 
 

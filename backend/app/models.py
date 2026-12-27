@@ -27,6 +27,16 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+class EmailCampaign(Base):
+    """Operator-level dispatch guard. Contains no recipient data."""
+    __tablename__ = "email_campaigns"
+    slug: Mapped[str] = mapped_column(String(60), primary_key=True)
+    list_id: Mapped[int | None]
+    campaign_id: Mapped[int | None]
+    attempted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class User(Base):
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(primary_key=True)

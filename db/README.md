@@ -6,20 +6,29 @@ Production schema is owned by Flyway. The app does not create tables when `CT_EN
 - Never edit an applied migration. Add `V2__description.sql`, etc., and keep `backend/app/models.py` in sync
   (`backend/tests/test_flyway_schema.py` fails if a model table/column is missing from the SQL).
 
-## Run (before each deploy, against an empty or Flyway-managed database)
+## Migrate Neon from Windows
 
-```
-docker run --rm -v "%CD%/db/migration:/flyway/sql" flyway/flyway:10 \
-  -url="jdbc:postgresql://HOST:5432/DBNAME?sslmode=require" -user=USER -password=PASSWORD migrate
-```
-(use `$PWD` instead of `%CD%` on macOS/Linux/Git Bash). Then `flyway info` to confirm V1 is applied.
-Back up before applying anything after V1.
+Run from the repository root on the branch whose SQL you intend to deploy. Start Docker Desktop in Linux container mode. Check that the ignored `db/neon.env` targets the intended database and that PG_URL and FLYWAY_URL point to the same direct endpoint. For a new setup copy `db/neon.env.example` and fill it locally. Keep secrets out of terminal history. Rehearse on a separate Neon branch first.
 
-Status: V1 has not yet been applied to a real PostgreSQL instance; the drift test checks names only, not types.
+```powershell
+git branch --show-current
+.\db\migrate.ps1 info
+.\db\backup.ps1
+```
+
+Use the backup script's `-PgImage` option to match the Neon PostgreSQL major version (default postgres:18). Verify the dump and table listing, then test restoring to a separate database before touching production. Stop on unexpected migration history or backup errors.
+
+```powershell
+.\db\migrate.ps1 migrate
+.\db\migrate.ps1 validate
+.\db\migrate.ps1 info
+```
+
+From V3 the pending set on dev is V4 credits, V5 budget openings, V6 wheel entries, V7 refund preference and V8 campaign dispatch history. Confirm success through V8 before deploying dev code. Never run clean or baseline to resolve a mismatch. If deployment fails, keep the previous app running and investigate before restoring or applying corrective SQL.
 
 ## Neon + Render
 
 - Create the Neon project/database. Neon gives a *direct* host and a *pooled* host (`-pooler` in the name).
-- **Flyway** uses the direct host: `jdbc:postgresql://<direct-host>/<db>?sslmode=require`. Run it from your machine with the Docker command above.
+- **Flyway** uses the direct host: `jdbc:postgresql://<direct-host>/<db>?sslmode=require`. Run it from your machine with the scripts above.
 - **The app** (`CT_DATABASE_URL` on Render) uses the pooled host, rewritten as `postgresql+psycopg://USER:PASSWORD@<pooler-host>/<db>?sslmode=require`.
 - Render's free plan sleeps after ~15 minutes idle, so the first request after a quiet period is slow. Neon free also auto-suspends its compute.

@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     # Email one-time-code verification for new accounts (HTTPS mail API; Render free blocks SMTP).
     email_verification: bool = False
     brevo_api_key: str = ""
+    brevo_folder_id: int = 0
+    brevo_webhook_secret: str = ""
     mail_from: str = ""  # a sender address verified in the mail provider
     mail_from_name: str = "Cashthenics"
     otp_minutes: int = 10
