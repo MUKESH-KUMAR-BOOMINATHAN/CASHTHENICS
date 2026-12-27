@@ -21,6 +21,7 @@ Planning baseline: 29 November 2026. Future capabilities described here are not 
 | [Decisions](decisions/README.md) | Chosen direction and open decisions |
 | [Evidence](evidence/README.md) | Authentic lifecycle and Codex evidence |
 | [Repository status](REPOSITORY_STATUS.md) | Actual verification and known gaps |
+| [Release notes](RELEASE_NOTES.md) | What each version adds: v1.0 live on main, v1.1 on dev |
 
 The original BUILD_PLAN.md, specs/README.md, and PGPal DOCX files preserve historical context. Current companion documents govern future product work; executable code defines current behavior. Roadmap versions are milestones, not published package versions.
 
