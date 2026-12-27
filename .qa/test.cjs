@@ -48,12 +48,12 @@ const { chromium } = require("playwright-core"),
       });
     }
     await move((group + 0.5) / 4, 70);
-    await p.waitForTimeout(260);
+    await p.waitForTimeout(410);
     if (backtrack) {
       await move(0.5, 12);
       await t("Quick add").waitFor();
       await move(0.375, 76);
-      await p.waitForTimeout(260);
+      await p.waitForTimeout(410);
     }
     await move(choice, width * 0.34);
     await shot(name);
@@ -104,6 +104,15 @@ const { chromium } = require("playwright-core"),
     await plus.waitFor();
     await t("₹9,000 left for the month").waitFor();
     await shot("home");
+    const center = await plus.boundingBox();
+    await c.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: center.x + center.width / 2, y: center.y + center.height / 2 }],
+    });
+    await p.waitForTimeout(510);
+    await c.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await t("Quick add").waitFor();
+    await p.getByLabel("Cancel", { exact: true }).tap();
     await slide(0, 0.5, "menu", true);
     assert.equal(await p.getByLabel("Credit source").inputValue(), "Freelance");
     await digits("1000.25");
@@ -114,6 +123,8 @@ const { chromium } = require("playwright-core"),
     await hit("Save credit");
     await t("₹10,000.25 left for the month").waitFor();
     await plus.tap();
+    await p.locator("svg[aria-label=Actions] [aria-label=Expense]").tap();
+    await p.locator("svg[aria-label=Expense] [aria-label=Travel]").tap();
     await p.getByLabel("Expense category").selectOption("travel");
     await digits("500.75");
     await shot("expense");
@@ -139,7 +150,7 @@ const { chromium } = require("playwright-core"),
     await fill("Daily target", "30");
     await fill("Unit", "min");
     await hit("Add habit");
-    await p.getByRole("list").getByText("Reading", {exact:true}).waitFor();
+    await p.getByRole("list").getByText("Reading", { exact: true }).waitFor();
     await hit("Money");
     await hit("Plan");
     await shot("plan");
@@ -190,6 +201,13 @@ const { chromium } = require("playwright-core"),
     await digits("35");
     await p.goBack();
     await p.locator("svg[aria-label=Expense]").waitFor();
+    await shot("switch");
+    await p.getByLabel("Switch action").getByText("Credit").tap();
+    await p.locator("svg[aria-label=Credit]").waitFor();
+    await p.getByLabel("Switch action").getByText("Expense").tap();
+    await p.locator("svg[aria-label=Expense] [aria-label=Travel]").tap();
+    await p.locator("dialog").getByText("₹35").waitFor();
+    await p.getByRole("dialog").getByLabel("Back", { exact: true }).tap();
     await p.goBack();
     await p.locator("svg[aria-label=Actions]").waitFor();
     await p.goBack();
@@ -210,16 +228,16 @@ const { chromium } = require("playwright-core"),
     await plus.tap();
     await p.getByLabel("Credit source").waitFor();
     await p.getByRole("dialog").getByLabel("Back", { exact: true }).tap();
-    await hit("← Back to actions");
+    await hit("← Back");
     assert.equal(
       await p.locator("svg[aria-label=Actions] g[role=button]").first().getAttribute("aria-label"),
       "Credit",
     );
     await p.getByLabel("Cancel", { exact: true }).tap();
     await hit("Home");
-    await wheel("Habits","Water");
+    await wheel("Habits", "Water");
     await t("Water · 2/8 glasses").waitFor();
-    await wheel("Habits","Reading");
+    await wheel("Habits", "Reading");
     await t("Reading · 15/30 min").waitFor();
     await p.getByLabel("More glasses").tap();
     await p.getByLabel("Water amount").getByText(/^4\/8/).waitFor();

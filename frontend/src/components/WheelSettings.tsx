@@ -20,11 +20,11 @@ export function WheelSettings({ id }: { id: number }) {
   const [draft, set] = useState(() => loadLayout(id));
   const [group, select] = useState<Group>("Expense");
   const habits = useHabits().data?.habits ?? [];
-  const numeric = habits.filter(h=>h.kind==="number");
+  const numeric = habits.filter((h) => h.kind === "number");
   const [reset, resetInputs] = useState(0);
-  const invalid = numeric.some(h => {
+  const invalid = numeric.some((h) => {
     const v = draft.increments[h.id];
-    return v !== undefined && !(v >= 0.01 && v <= 1000000 && Number(v.toFixed(2))===v);
+    return v !== undefined && !(v >= 0.01 && v <= 1000000 && Number(v.toFixed(2)) === v);
   });
   const items = choices(useMeta().data, habits, useGoals().data ?? [], draft);
   const toast = useToast();
@@ -71,6 +71,7 @@ export function WheelSettings({ id }: { id: number }) {
               value={draft.tap}
               onChange={(e) => set({ ...draft, tap: e.target.value })}
             >
+              <option value="Wheel">Open action wheel</option>
               {groups.map((g) => (
                 <option key={g}>{g}</option>
               ))}
@@ -89,21 +90,42 @@ export function WheelSettings({ id }: { id: number }) {
             />
             Vibrate on selection
           </label>
-          {numeric.length>0 && <section key={reset} className="rounded-2xl bg-surface-2 p-3 grid gap-2">
-            <h3 className="font-bold">Amount per tap</h3>
-            <p className="text-sm text-muted">Used by the wheel and the + and − buttons. Your daily targets stay the same.</p>
-            {numeric.map(h=><label key={h.id} className="flex items-center gap-2 text-sm">
-              <span className="flex-1 min-w-0 break-words font-semibold">{h.icon} {h.name}
-                <span className="block font-normal text-muted">{h.unit || "units"} per tap</span>
-              </span>
-              + <input type="number" inputMode="decimal" min="0.01" max="1000000" step="0.01"
-                aria-label={h.name+" increment"} className="w-24 rounded-xl bg-surface p-3"
-                defaultValue={increment(draft,h)}
-                onChange={e=>set({...draft,increments:{...draft.increments,[h.id]:e.target.valueAsNumber}})}/>
-            </label>)}
-            {invalid && <p role="alert" className="text-sm text-bad">Choose 0.01 to 1,000,000 with up to two decimal places.</p>}
-          </section>}
-          <h3 className="font-bold">Hold and slide</h3>
+          {numeric.length > 0 && (
+            <section key={reset} className="rounded-2xl bg-surface-2 p-3 grid gap-2">
+              <h3 className="font-bold">Amount per tap</h3>
+              <p className="text-sm text-muted">
+                Used by the wheel and the + and − buttons. Your daily targets stay the same.
+              </p>
+              {numeric.map((h) => (
+                <label key={h.id} className="flex items-center gap-2 text-sm">
+                  <span className="flex-1 min-w-0 break-words font-semibold">
+                    {h.icon} {h.name}
+                    <span className="block font-normal text-muted">{h.unit || "units"} per tap</span>
+                  </span>
+                  +{" "}
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min="0.01"
+                    max="1000000"
+                    step="0.01"
+                    aria-label={h.name + " increment"}
+                    className="w-24 rounded-xl bg-surface p-3"
+                    defaultValue={increment(draft, h)}
+                    onChange={(e) =>
+                      set({ ...draft, increments: { ...draft.increments, [h.id]: e.target.valueAsNumber } })
+                    }
+                  />
+                </label>
+              ))}
+              {invalid && (
+                <p role="alert" className="text-sm text-bad">
+                  Choose 0.01 to 1,000,000 with up to two decimal places.
+                </p>
+              )}
+            </section>
+          )}
+          <h3 className="font-bold">Action wheel</h3>
           <ActionFan
             group={null}
             items={draft.order.map((key) => ({ key, label: key, icon: symbols[key] }))}
@@ -204,18 +226,14 @@ export function WheelSettings({ id }: { id: number }) {
               </div>
             );
           })}
-          <Button
-            block
-            onClick={save}
-            disabled={invalid}
-          >
+          <Button block onClick={save} disabled={invalid}>
             Save layout
           </Button>
           <button
             className="min-h-11 text-sm text-brand"
             onClick={() => {
               set(defaults);
-              resetInputs(n=>n+1);
+              resetInputs((n) => n + 1);
               select("Expense");
             }}
           >

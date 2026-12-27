@@ -8,7 +8,8 @@ import { useDashboard, useGoals, useHabits, useMe, useMeta, useRefreshAll } from
 import { choices, increment, loadLayout, sector, slots, symbols, type Group, type Item } from "../lib/wheel";
 import type { Habit, HabitSummary } from "../lib/types";
 import { ActionFan } from "./ActionFan";
-import { WheelEntry } from "./WheelEntry";
+import { WheelEntry, type Draft } from "./WheelEntry";
+import { newClientId } from "../lib/offline";
 import { useToast } from "./Toast";
 
 type Fan = { group: Group | null; index: number; bottom: number; width: number };
@@ -31,6 +32,9 @@ export default function QuickAdd() {
   const pointer = useRef<number | undefined>(undefined);
   const pending = useRef(false);
   const saving = useRef(false);
+  const drafts = useRef<Partial<Record<Group, Draft>>>({});
+  const dragged = useRef(false);
+  const cancelPressed = useRef(false);
   const root = layout.order.map((key) => ({ key, label: key, icon: symbols[key] }));
   const options = (g: Group | null): Item[] => (g ? slots(layout, g, lists[g]) : root);
   const buzz = (ms: number) => {
@@ -42,6 +46,7 @@ export default function QuickAdd() {
     render(next);
   }
   function open(group: Group | null = null) {
+    cancelPressed.current = false;
     const rect = button.current!.getBoundingClientRect();
     update({
       group,
@@ -69,7 +74,10 @@ export default function QuickAdd() {
   // gesture consumes one level, even if the user opened it by dragging.
   const visible = !!fan || !!entry;
   useEffect(() => {
-    if (!visible) return;
+    if (!visible) {
+      drafts.current = {};
+      return;
+    }
     const marker = { ...history.state, ctWheel: Math.random() };
     history.pushState(marker, "");
     const pop = () => {
@@ -181,9 +189,14 @@ export default function QuickAdd() {
       toast({ message: "Still loading. Try again in a moment." });
       return;
     }
+    drafts.current[group] ??= { amount: "", note: "", day: today, client: newClientId() };
     setEntry({ group, key: item && item.key !== "more" ? item.key : "" });
   }
   function shortcut() {
+    if (layout.tap === "Wheel") {
+      open();
+      return;
+    }
     const h = habits?.habits.find((i) => "habit:" + i.id === layout.tap);
     buzz(8);
     if (h) void log(h);
@@ -214,6 +227,7 @@ export default function QuickAdd() {
     if (index === state.index) return;
     update({ ...state, index });
     if (index < 0) return;
+    dragged.current = true;
     buzz(6);
     if (!state.group) {
       // Let the thumb settle before changing the available targets.
@@ -222,7 +236,7 @@ export default function QuickAdd() {
         // Require deliberate movement on the second ring before logging anything.
         update({ ...state, group, index: -1 });
         buzz(12);
-      }, 175);
+      }, 300);
     }
   }
   const items = options(fan?.group ?? null),
@@ -233,11 +247,12 @@ export default function QuickAdd() {
       <button
         ref={button}
         aria-label={"Quick add: " + (layout.tap.startsWith("habit:") ? "log habit" : layout.tap)}
-        title="Tap for shortcut or hold and slide"
+        title="Tap to add or hold and slide"
         className="-mt-6 grid size-14 touch-none select-none place-items-center rounded-full bg-brand text-brand-ink shadow-lg ring-4 ring-bg outline-2 outline-offset-2 outline-brand/40 active:scale-95"
         style={{ WebkitTouchCallout: "none" } as React.CSSProperties}
         onPointerDown={(e) => {
           if (!e.isPrimary || e.button !== 0) return;
+          dragged.current = false;
           pointer.current = e.pointerId;
           e.currentTarget.setPointerCapture(e.pointerId);
           hold.start(e.clientX, e.clientY);
@@ -252,7 +267,12 @@ export default function QuickAdd() {
           const state = current.current;
           if (!state) return;
           if (state.index >= 0) choose(state.index);
-          else update();
+          else if (
+            !state.group &&
+            dragged.current &&
+            Math.hypot(e.clientX - innerWidth / 2, innerHeight - state.bottom - e.clientY) < 28
+          )
+            update();
         }}
         onPointerCancel={() => {
           pointer.current = undefined;
@@ -288,12 +308,12 @@ export default function QuickAdd() {
         aria-label="Open action wheel"
         onClick={() => open()}
       >
-        Hold ▴
+        Add ▴
       </button>
       {fan &&
         createPortal(
           <div
-            className="fixed inset-0 z-[80] bg-black/65 backdrop-blur-[2px] text-white touch-none select-none"
+            className="fixed inset-0 z-[80] bg-gradient-to-b from-black/45 via-[#021f1d]/85 to-[#021f1d]/95 backdrop-blur-[3px] text-white touch-none select-none"
             onPointerDown={(e) => {
               if (e.target === e.currentTarget) update();
             }}
@@ -302,9 +322,17 @@ export default function QuickAdd() {
               className="absolute left-1/2 -translate-x-1/2"
               style={{ bottom: fan.bottom, width: fan.width }}
             >
-              <div className="mb-6 text-center px-4" aria-live="polite">
-                <p className="font-extrabold text-3xl break-words">
-                  {active?.label || fan.group || "Quick add"}
+              <div className="mb-4 text-center px-3" aria-live="polite">
+                <p className="font-bold text-2xl break-words">
+                  {active?.label ||
+                    (fan.group
+                      ? {
+                          Expense: "What did you spend on?",
+                          Credit: "Where did it come from?",
+                          Habits: "Log a habit",
+                          Savings: "Choose a goal",
+                        }[fan.group]
+                      : "Quick add")}
                 </p>
                 {h && (
                   <p className="font-semibold">
@@ -313,7 +341,11 @@ export default function QuickAdd() {
                 )}
                 <p className="text-sm mt-1">
                   {!active
-                    ? "Slide or tap to choose"
+                    ? fan.group === "Habits"
+                      ? "Tap once to log. Undo is available."
+                      : fan.group
+                        ? "Tap a shortcut or switch actions"
+                        : "Tap an action below"
                     : !fan.group
                       ? "Hold here for shortcuts"
                       : h
@@ -323,12 +355,25 @@ export default function QuickAdd() {
                           : "Release to enter amount"}
                 </p>
                 {fan.group && (
-                  <button
-                    className="mt-2 rounded-full bg-white/15 px-4 py-2 text-sm font-semibold"
-                    onClick={() => open()}
+                  <div
+                    className="mt-4 flex bg-white/10 rounded-2xl p-1"
+                    role="group"
+                    aria-label="Switch action"
                   >
-                    ← Back to actions
-                  </button>
+                    {layout.order.map((g) => (
+                      <button
+                        key={g}
+                        aria-pressed={g === fan.group}
+                        onClick={() => open(g)}
+                        className={
+                          "flex-1 min-h-11 text-[13px] font-semibold rounded-xl " +
+                          (g === fan.group ? "bg-[#ffda81] text-[#073e37]" : "text-white")
+                        }
+                      >
+                        {g}
+                      </button>
+                    ))}
+                  </div>
                 )}
               </div>
               <div key={fan.group ?? "root"} className="wheel-enter">
@@ -341,19 +386,45 @@ export default function QuickAdd() {
                 />
               </div>
             </div>
+            {fan.group && (
+              <button
+                className="absolute text-sm font-semibold min-h-11 px-3 rounded-full bg-white/10 -translate-x-1/2 translate-y-1/2"
+                style={{ bottom: fan.bottom - 21, left: "calc(50% - " + fan.width * 0.32 + "px)" }}
+                onClick={() => open()}
+              >
+                ← Back
+              </button>
+            )}
             <button
               aria-label="Cancel"
-              onClick={() => update()}
+              onPointerDown={() => { cancelPressed.current = true; }}
+              onClick={(e) => {
+                // Touch browsers may retarget the original hold's click to this new button.
+                if (e.detail === 0 || cancelPressed.current) update();
+              }}
               className="absolute left-1/2 -translate-x-1/2 translate-y-1/2 rounded-full bg-[#095b52] text-white size-14 text-3xl ring-2 ring-white"
               style={{ bottom: fan.bottom }}
             >
               ×
             </button>
+            {fan.group && (
+              <button
+                className="absolute text-sm font-semibold min-h-11 px-3 rounded-full bg-white/10 -translate-x-1/2 translate-y-1/2"
+                style={{ bottom: fan.bottom - 21, left: "calc(50% + " + fan.width * 0.32 + "px)" }}
+                onClick={() => update()}
+              >
+                Close
+              </button>
+            )}
           </div>,
           document.body,
         )}
       {entry && today && (
         <WheelEntry
+          draft={drafts.current[entry.group]!}
+          remember={(value) => {
+            drafts.current[entry.group] = value;
+          }}
           group={entry.group}
           initial={entry.key}
           items={lists[entry.group]}

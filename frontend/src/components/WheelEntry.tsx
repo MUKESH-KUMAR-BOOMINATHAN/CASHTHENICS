@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage, NetworkError } from "../lib/api";
-import { enqueue, newClientId } from "../lib/offline";
+import { enqueue } from "../lib/offline";
 import { useRefreshAll } from "../lib/queries";
 import { cleanAmountInput, rupees, toNum } from "../lib/format";
 import type { Group, Item } from "../lib/wheel";
 import { useToast } from "./Toast";
 import { Button } from "./ui";
+
+export type Draft = { amount: string; note: string; day: string; client: string };
 
 export function WheelEntry({
   group,
@@ -17,7 +19,11 @@ export function WheelEntry({
   close,
   back,
   savingRef,
+  draft,
+  remember,
 }: {
+  draft: Draft;
+  remember: (data: Draft) => void;
   back: () => void;
   savingRef: { current: boolean };
   group: Group;
@@ -27,13 +33,16 @@ export function WheelEntry({
   close: () => void;
 }) {
   const [key, setKey] = useState(initial);
-  const [amount, setAmount] = useState("");
-  const [note, setNote] = useState("");
+  const [amount, setAmount] = useState(draft.amount);
+  const [note, setNote] = useState(draft.note);
   const [writing, setWriting] = useState(false);
-  const [day, setDay] = useState(today);
+  const [day, setDay] = useState(draft.day);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [client] = useState(newClientId);
+  const client = draft.client;
+  useEffect(() => {
+    remember({ amount, note, day, client });
+  }, [amount, note, day, client, remember]);
   const refresh = useRefreshAll(),
     toast = useToast(),
     qc = useQueryClient();
@@ -101,12 +110,22 @@ export function WheelEntry({
     >
       <div className="safe-top safe-bottom flex min-h-full flex-col px-5">
         <div className="flex gap-3 items-center py-3">
-          <button className="size-11 text-3xl" disabled={busy} aria-label="Back" onClick={back}>
-            ←
+          <button
+            className="min-h-11 text-sm font-semibold text-brand"
+            disabled={busy}
+            aria-label="Back"
+            onClick={back}
+          >
+            ← Back
           </button>
-          <h2 className="flex-1 text-xl font-bold">{title}</h2>
-          <button className="size-11 text-2xl" disabled={busy} aria-label="Cancel" onClick={close}>
-            ×
+          <h2 className="flex-1 text-center text-lg font-bold">{title}</h2>
+          <button
+            className="min-h-11 text-sm font-semibold text-muted"
+            disabled={busy}
+            aria-label="Cancel"
+            onClick={close}
+          >
+            Cancel
           </button>
         </div>
         <fieldset disabled={busy} className="min-w-0">

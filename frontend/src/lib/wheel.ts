@@ -13,7 +13,7 @@ export type Layout = {
 };
 export const defaults: Layout = {
   order: [...groups],
-  tap: "Expense",
+  tap: "Wheel",
   vibration: true,
   pins: {},
   increments: {},
@@ -66,8 +66,18 @@ export function choices(meta: Meta | undefined, habits: Habit[], goals: Goal[], 
   };
 }
 export function increment(layout: Layout, h: Habit) {
-  return layout.increments[h.id] || (/^(minutes?|min|mins|pages?)$/i.test(h.unit) ? 10 :
-    h.target >= 1000 ? 500 : h.target >= 100 ? 10 : h.target <= 3 ? 0.5 : 1);
+  return (
+    layout.increments[h.id] ||
+    (/^(minutes?|min|mins|pages?)$/i.test(h.unit)
+      ? 10
+      : h.target >= 1000
+        ? 500
+        : h.target >= 100
+          ? 10
+          : h.target <= 3
+            ? 0.5
+            : 1)
+  );
 }
 export function pinned(layout: Layout, g: Group, all: Item[]) {
   const max = g === "Habits" ? 3 : 4;
