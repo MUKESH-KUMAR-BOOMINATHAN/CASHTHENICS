@@ -2,18 +2,18 @@
 
 Version numbers here are milestones (see [docs README](README.md)), not package versions. `main` is what runs on https://cashthenics.onrender.com; Render deploys every push to `main`. Details and test evidence for each item are in [V1_1.md](V1_1.md), [EMAIL_UPDATES.md](EMAIL_UPDATES.md), [db/README.md](../db/README.md) and [REPOSITORY_STATUS.md](REPOSITORY_STATUS.md).
 
-Where things stand on 30 December 2026:
+Where things stand on 30 December 2026, after the v1.2 release:
 
 | Branch | Version | Database |
 | --- | --- | --- |
-| `main` at `c85e7c7`, live | v1.1 | Neon migrated to V8 on 28 December 2026 ([record](../db/README.md)) |
-| `dev` | v1.2 = v1.1 + password reset | needs V9 |
+| `main` at `2aab4f4`, live | v1.2 | Neon at V9 (applied 30 December 2026) |
+| `dev` | same as `main` | same |
 
 ---
 
-## v1.2 — on `dev`, not released
+## v1.2 — on `main`, live since 30 December 2026
 
-Written 30 December 2026. `dev` is `main` plus the password reset commits; a merge has no conflicts to resolve.
+Released 30 December 2026 as a fast-forward of `main` from `c85e7c7` to `2aab4f4` (the password reset commits).
 
 ### New for users
 
@@ -29,11 +29,21 @@ Written 30 December 2026. `dev` is `main` plus the password reset commits; a mer
 - 12 new backend tests: unknown email, correct code, single use, wrong-code lockout, expired code, other devices signed out, short password keeps the code, codes kept to their purpose, unverified email confirmed, rate limit. Backend 89 and frontend 36 tests passed; the build succeeded.
 - Browser walk-through at phone size on the Wi-Fi demo: a wrong code was rejected, the right code signed in, then the old password failed and the new one worked.
 
-### Do before merging to `main`
+### Release steps taken (30 December 2026)
 
-1. **Back up Neon** (`.\db\backup.ps1`), then **apply V9** with `.\db\migrate.ps1` and confirm it shows Success. Merging deploys the new code at once, and it expects the new column.
-2. **Request a real reset code** for your own account on the live site, and check that it arrives and whether it lands in spam.
-3. **Accept this limit, or note it:** after a reset, other devices keep working for up to 15 minutes, until their short-lived sign-in token expires. Their sessions can't be renewed.
+1. **Backed up Neon** first: `backups/cashthenics-20261230-0045.dump` (58.7 KB, all 18 tables; kept outside Git).
+2. **Applied V9** with `.\db\migrate.ps1`. Flyway reported V1–V9 Success at schema version 9. A read-only check found `email_otps.purpose` with default `'verify'`, and the 6 existing codes counted as sign-up codes.
+3. **Fast-forwarded `main`** to `2aab4f4`. Render deployed it in about 80 seconds.
+4. **Checked the live site:**
+   - `/api/health` was ok.
+   - `POST /api/auth/forgot-password` with a made-up address returned 202 `sent_if_account_exists`, so no email was sent.
+   - A bad reset code returned the 400 "incorrect or has expired" message.
+   - The live bundle includes the new screens.
+
+### Still to check
+
+- **A real reset email:** request a code for your own account on the live site, and check that it arrives and whether it lands in spam.
+- **Known limit:** after a reset, other devices keep working for up to 15 minutes, until their short-lived sign-in token expires. Their sessions can't be renewed.
 
 ---
 
