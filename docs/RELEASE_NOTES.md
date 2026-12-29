@@ -1,12 +1,45 @@
 # Release notes
 
-Version numbers here are milestones (see [docs README](README.md)), not package versions. `main` is what runs on https://cashthenics.onrender.com; Render deploys every push to `main`. Details and test evidence for each item are in [V1_1.md](V1_1.md) and [REPOSITORY_STATUS.md](REPOSITORY_STATUS.md).
+Version numbers here are milestones (see [docs README](README.md)), not package versions. `main` is what runs on https://cashthenics.onrender.com; Render deploys every push to `main`. Details and test evidence for each item are in [V1_1.md](V1_1.md), [EMAIL_UPDATES.md](EMAIL_UPDATES.md), [db/README.md](../db/README.md) and [REPOSITORY_STATUS.md](REPOSITORY_STATUS.md).
+
+Where things stand on 30 December 2026:
+
+| Branch | Version | Database |
+| --- | --- | --- |
+| `main` at `c85e7c7`, live | v1.1 | Neon migrated to V8 on 28 December 2026 ([record](../db/README.md)) |
+| `dev` | v1.2 = v1.1 + password reset | needs V9 |
 
 ---
 
-## v1.1 — on `dev`, not released
+## v1.2 — on `dev`, not released
 
-Written 28 December 2026, updated 30 December 2026 with password reset. Compares `dev` with `main` at `8a72d64`. `dev` has commits that `main` does not; `main` has none that `dev` lacks, so a merge has no conflicts to resolve.
+Written 30 December 2026. `dev` is `main` plus the password reset commits; a merge has no conflicts to resolve.
+
+### New for users
+
+- **Forgot password.** Sign in → "Forgot password?" emails a 6-digit code. It uses the same rules as sign-up codes: valid for 10 minutes, locked after 5 wrong tries, and one new code a minute. Entering the code with a new password signs you in here and signs you out on every other device. The first step answers the same way whether or not the email has an account, and the email goes out after the reply, so the screen can't be used to find out who has an account.
+
+### Behind the scenes
+
+- **Migration V9** (`V9__otp_purpose.sql`) adds `email_otps.purpose`, so a sign-up code can't reset a password and a reset code can't confirm sign-up. Existing codes count as sign-up codes.
+- **New API endpoints:** `POST /api/auth/forgot-password` and `POST /api/auth/reset-password`.
+
+### Verified on `dev`
+
+- 12 new backend tests: unknown email, correct code, single use, wrong-code lockout, expired code, other devices signed out, short password keeps the code, codes kept to their purpose, unverified email confirmed, rate limit. Backend 89 and frontend 36 tests passed; the build succeeded.
+- Browser walk-through at phone size on the Wi-Fi demo: a wrong code was rejected, the right code signed in, then the old password failed and the new one worked.
+
+### Do before merging to `main`
+
+1. **Back up Neon** (`.\db\backup.ps1`), then **apply V9** with `.\db\migrate.ps1` and confirm it shows Success. Merging deploys the new code at once, and it expects the new column.
+2. **Request a real reset code** for your own account on the live site, and check that it arrives and whether it lands in spam.
+3. **Accept this limit, or note it:** after a reset, other devices keep working for up to 15 minutes, until their short-lived sign-in token expires. Their sessions can't be renewed.
+
+---
+
+## v1.1 — on `main`, live
+
+Merged to `main` on 28 December 2026 (`c85e7c7`). Neon was migrated V4–V8 the same day, after a restore rehearsal on a copy ([record](../db/README.md)).
 
 ### New for users
 
@@ -17,11 +50,11 @@ Written 28 December 2026, updated 30 December 2026 with password reset. Compares
 5. **Action button settings (Profile → Action button).** Choose what a single tap does, which actions appear and in what order, which shortcuts sit on each action, the amount each habit tap adds (for example 1 glass of water, 10 minutes of reading), and vibration. Every change saves instantly on this phone. These settings are stored per device and do not sync between phones.
 6. **Refunds setting.** Profile → Refunds: **Reduce expenses** (default) nets refunds against spending in the period they arrive; **Count as income** shows them as credit. Both give the same balance, daily amount and savings room. Original purchases are never edited.
 7. **Profile tab.** Profile replaces Wrapped in the bottom bar. Wrapped and past recaps open from Profile, and Home shows a "Wrapped so far" card from the 26th to the last day of each month.
-8. **Forgot password.** Sign in → "Forgot password?" emails a 6-digit code (same rules as sign-up codes: 10 minutes, 5 wrong tries, one new code a minute). Entering it with a new password signs you in and signs you out on every other device. The first step answers the same way whether or not the email has an account.
+8. **Optional update emails.** An unchecked box at sign-up, and a setting in Profile, let people opt in to Cashthenics updates. Turning it off is recorded and respected. The operator tools for a Brevo campaign with an unsubscribe webhook are included; see [EMAIL_UPDATES.md](EMAIL_UPDATES.md) for what has and hasn't been sent.
 
 ### Fixed
 
-- **Save could be hidden on short phone screens.** With a phone browser's bars showing, Save sat below the visible area on the add/edit sheet (about 250px below on a 360×520 view) and on the wheel keypad. It is now pinned to the bottom of both, and the on-screen keyboard shrinks the page so Save stays above it. The add/edit sheet issue also exists on `main`.
+- **Save could be hidden on short phone screens.** With a phone browser's bars showing, Save sat below the visible area on the add/edit sheet (about 250px below on a 360×520 view) and on the wheel keypad. It is now pinned to the bottom of both, and the on-screen keyboard shrinks the page so Save stays above it.
 - **Action button settings looked broken.** Changes waited for a "Save layout" button far down the page, and the preview highlighted a slice that looked like a selection. Settings now save instantly and the preview has no highlight.
 - **₹0 on Home right after setup**, caused by loading the dashboard before setup finished.
 - **Paise were dropped** in the dashboard and the expense-saved message; amounts now keep them.
@@ -31,47 +64,43 @@ Written 28 December 2026, updated 30 December 2026 with password reset. Compares
 
 ### Behind the scenes
 
-- **Database migrations V4–V8** (Flyway, run in order after V3):
+- **Database migrations V4–V8:**
   - V4 adds `credits`.
   - V5 adds `budget_openings`, one starting adjustment per user.
   - V6 adds credit notes, plus a retry key on savings contributions so a repeated save can't be counted twice.
-  - V7 adds `profiles.refunds_reduce_spending`, defaulting to true for existing and new accounts.
-  - V8 adds `email_otps.purpose`, so a sign-up code can't reset a password and a reset code can't confirm sign-up. Existing codes count as sign-up codes.
+  - V7 adds `profiles.refunds_reduce_spending`, defaulting to true.
+  - V8 adds campaign bookkeeping (Brevo list and draft IDs, dispatch times), with no recipient data.
 - **New API endpoints:**
-  - `POST /api/auth/forgot-password` and `POST /api/auth/reset-password`
   - `GET/POST /api/credits`
   - `DELETE /api/credits/{id}`
   - `POST /api/me/budget-preview`
+  - a Brevo unsubscribe webhook (see [EMAIL_UPDATES.md](EMAIL_UPDATES.md))
 - **One shared helper** (`frontend/src/lib/expenses.ts`) saves new expenses from both the Home card and the add sheet, so the duplicate-safe `client_id` and offline queueing behave the same everywhere.
-- **Phone-size browser checks** in `.qa`:
-  - `test.cjs`: a full mobile walk-through.
-  - `add-screens.mjs`: Save visible at five screen sizes.
-  - `migrations.mjs`: migration check.
+- **Phone-size browser checks** in `.qa`: `test.cjs` (full mobile walk-through), `add-screens.mjs` (Save visible at five screen sizes) and `migrations.mjs` (migration check).
 
-### Verified on `dev`
+### Verified
 
-- Backend 71 tests and frontend 33 tests passed; the production build succeeded (28 December 2026).
-- **Budget arithmetic** checked end to end, including credits, savings above the target, deficits and removing a credit. The table is in [V1_1.md](V1_1.md).
-- **Mobile walk-through** (`.qa/test.cjs`) passed at 320, 360 and 390 widths against a local PostgreSQL 17 server.
-- **`.qa/add-screens.mjs`** passed 15/15 on three consecutive runs.
+- **Tests:** backend and frontend tests passed and the production build succeeded at each step; see [V1_1.md](V1_1.md) and [EMAIL_UPDATES.md](EMAIL_UPDATES.md) for the counts.
+- **Budget arithmetic:** checked end to end, including credits, savings above the target, deficits and removing a credit.
+- **Mobile walk-through** (`.qa/test.cjs`): passed at 320, 360 and 390 widths against a local PostgreSQL 17 server.
+- **`.qa/add-screens.mjs`:** passed 15/15 on three consecutive runs.
 - **Home card offline:** an expense saved without a connection stayed on the device and synced once on reconnect.
+- **Neon migration** V4–V8 applied and validated ([record](../db/README.md)).
 
-### Not verified yet: do before merging to `main`
+### Still open from v1.1
 
-1. **Back up Neon** (`.\db\backup.ps1`), then **apply V4–V8** with `.\db\migrate.ps1` and confirm all five show Success. Merging deploys the new code at once, and it expects these tables.
-2. **Test on a real Android phone and, if possible, an iPhone:** the wheel gestures, vibration, the Home card with the on-screen keyboard, and Save on short screens.
-3. **Switch the refund setting on PostgreSQL** and confirm the balance doesn't change.
-4. **Run a live Flyway upgrade** of an existing database (so far V4–V8 were checked on fresh local databases).
-5. **Request a real reset code** on the live site and check it arrives (and whether it lands in spam).
-6. **Accept these limits, or note them:**
-   - Action button settings don't sync between devices.
-   - Credits can't be added offline.
-   - Refunds aren't linked to the purchase they refund.
-   - After a reset, other devices can keep working for up to 15 minutes, until their short-lived access token expires. Their sessions can't be renewed.
+These were not recorded as done:
+
+- **A real-phone test** (Android and, if possible, iPhone): the wheel gestures, vibration, the Home card with the on-screen keyboard, and Save on short screens.
+- **Switching the refund setting on PostgreSQL** to confirm the balance doesn't change.
+- **Known limits:**
+  - Action button settings don't sync between devices.
+  - Credits can't be added offline.
+  - Refunds aren't linked to the purchase they refund.
 
 ---
 
-## v1.0 — on `main`, live since 23 December 2026
+## v1.0 — first release, 23 December 2026
 
 The first deployed version: free Render web service and Neon PostgreSQL (Singapore), with Brevo for sign-up codes.
 
