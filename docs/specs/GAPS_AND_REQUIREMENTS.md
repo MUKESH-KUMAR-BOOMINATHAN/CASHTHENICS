@@ -26,6 +26,7 @@ Effort is a rough estimate (S ≈ a day, M ≈ a few days, L ≈ a week or more)
 ## P0: trust and safety
 
 ### R1. Password reset — M
+**Status: implemented on `dev`, 30 December 2026** (see [release notes](../RELEASE_NOTES.md)). Not yet tested with a real inbox.
 **Gap:** a user who forgets their password is locked out; today the operator must delete the account.
 **Must:**
 - "Forgot password?" on sign-in sends a 6-digit code to the account email, reusing the existing code rules (HMAC-stored, 10-minute expiry, 5 tries, 60-second resend).

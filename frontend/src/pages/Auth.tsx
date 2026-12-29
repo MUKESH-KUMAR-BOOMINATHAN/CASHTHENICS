@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { errorMessage, resendCode, signIn, verifyEmail } from "../lib/api";
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { errorMessage, forgotPassword, resendCode, resetPassword, signIn, verifyEmail } from "../lib/api";
 import { Button, ButtonLink, Field, Sheet } from "../components/ui";
 import { InstallNudge } from "../components/InstallHelper";
 import { PrivacyContent } from "./Privacy";
@@ -83,14 +83,14 @@ function strength(pw: string): { label: string; tone: string; score: number } {
   return { label: "Strong password", tone: "text-good", score };
 }
 
-function PasswordField({ value, onChange, autoComplete, showHint }: { value: string; onChange: (v: string) => void; autoComplete: string; showHint?: boolean }) {
+function PasswordField({ value, onChange, autoComplete, showHint, label = "Password" }: { value: string; onChange: (v: string) => void; autoComplete: string; showHint?: boolean; label?: string }) {
   const [visible, setVisible] = useState(false);
   const s = strength(value);
   return (
     <div>
       <div className="relative">
         <Field
-          label="Password"
+          label={label}
           type={visible ? "text" : "password"}
           autoComplete={autoComplete}
           value={value}
@@ -156,6 +156,9 @@ export function Login() {
       <form onSubmit={submit} className="flex flex-col gap-4">
         <Field label="Email" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         <PasswordField value={password} onChange={setPassword} autoComplete="current-password" />
+        <Link to="/forgot" state={{ email }} className="-mt-2 self-end text-sm font-semibold text-brand">
+          Forgot password?
+        </Link>
         {error && (
           <p role="alert" className="rounded-2xl bg-bad-soft px-4 py-3 text-sm text-bad">
             {error}
@@ -347,6 +350,134 @@ function CodeStep({ email, onDone }: { email: string; onDone: () => void }) {
         </Button>
         <button type="button" onClick={resend} className="min-h-11 text-sm font-semibold text-brand">
           Send a new code
+        </button>
+      </form>
+    </AuthShell>
+  );
+}
+
+/**
+ * Forgot password: email → emailed 6-digit code + new password → signed in.
+ * The first step never says whether the email has an account (the server answers the same way).
+ */
+export function ForgotPassword() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [email, setEmail] = useState(((location.state as { email?: string } | null)?.email ?? "").trim());
+  const [sentTo, setSentTo] = useState("");
+  const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [wait, setWait] = useState(0); // seconds until another code can be requested (server allows one a minute)
+
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = window.setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => window.clearTimeout(t);
+  }, [wait]);
+
+  async function request(e?: FormEvent) {
+    e?.preventDefault();
+    const to = email.trim().toLowerCase();
+    if (!to) return;
+    setBusy(true);
+    setError("");
+    setNote("");
+    try {
+      await forgotPassword(to);
+      setSentTo(to);
+      setWait(60);
+      if (e === undefined) setNote("A new code is on its way. Only the newest code works.");
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function reset(e: FormEvent) {
+    e.preventDefault();
+    if (code.length !== 6 || password.length < 8) return;
+    setBusy(true);
+    setError("");
+    try {
+      await resetPassword(sentTo, code, password);
+      navigate("/", { replace: true });
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  }
+
+  if (!sentTo)
+    return (
+      <AuthShell title="Reset your password" subtitle="Enter the email you signed up with. We'll send a 6-digit code to it.">
+        <form onSubmit={request} className="flex flex-col gap-4">
+          <Field label="Email" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          {error && (
+            <p role="alert" className="rounded-2xl bg-bad-soft px-4 py-3 text-sm text-bad">
+              {error}
+            </p>
+          )}
+          <Button type="submit" big block loading={busy} className="mt-2">
+            Send code
+          </Button>
+          <p className="text-center text-sm text-muted">
+            Remembered it?{" "}
+            <Link to="/login" className="font-semibold text-brand">
+              Sign in
+            </Link>
+          </p>
+        </form>
+      </AuthShell>
+    );
+
+  return (
+    <AuthShell
+      title="Check your email"
+      subtitle={`If ${sentTo} has an account, we've sent it a 6-digit code. It expires in 10 minutes. Check spam if it hasn't arrived.`}
+    >
+      <form onSubmit={reset} className="flex flex-col gap-4">
+        <Field
+          label="6-digit code"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+          maxLength={6}
+          required
+        />
+        <PasswordField label="New password" value={password} onChange={setPassword} autoComplete="new-password" showHint />
+        <p className="-mt-2 text-xs text-faint">This signs you out on every other device.</p>
+        {error && (
+          <p role="alert" className="rounded-2xl bg-bad-soft px-4 py-3 text-sm text-bad">
+            {error}
+          </p>
+        )}
+        {note && (
+          <p role="status" className="text-sm text-muted">
+            {note}
+          </p>
+        )}
+        <Button type="submit" big block loading={busy} disabled={code.length !== 6 || password.length < 8} className="mt-2">
+          Set new password
+        </Button>
+        <button type="button" onClick={() => request()} disabled={wait > 0 || busy} className="min-h-11 text-sm font-semibold text-brand disabled:text-faint">
+          {wait > 0 ? `Send a new code in ${wait}s` : "Send a new code"}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setSentTo("");
+            setCode("");
+            setError("");
+            setNote("");
+          }}
+          className="min-h-11 text-sm text-muted"
+        >
+          Use a different email
         </button>
       </form>
     </AuthShell>

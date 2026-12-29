@@ -47,11 +47,16 @@ class User(Base):
 
 
 class EmailOtp(Base):
-    """One-time email verification code. Only an HMAC of the code is stored."""
+    """One-time emailed code. Only an HMAC of the code is stored.
+
+    purpose: "verify" (confirm the email at sign-up) or "reset" (set a new password).
+    A code is only accepted for its own purpose.
+    """
 
     __tablename__ = "email_otps"
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    purpose: Mapped[str] = mapped_column(String(16), default="verify", server_default="verify")
     code_hash: Mapped[str] = mapped_column(String(64))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     attempts: Mapped[int] = mapped_column(Integer, default=0)

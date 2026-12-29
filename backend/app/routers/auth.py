@@ -3,16 +3,27 @@ import hmac
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Cookie, HTTPException, Request, Response, status
+import logging
+
+from fastapi import APIRouter, BackgroundTasks, Cookie, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
 from ..config import get_settings
 from ..deps import DB
 from .. import mailer
 from ..models import Consent, EmailOtp, Profile, RefreshToken, User
-from ..schemas import LoginIn, RegisterIn, ResendCodeIn, TokenOut, VerificationRequiredOut, VerifyEmailIn
+from ..schemas import (
+    ForgotPasswordIn,
+    LoginIn,
+    RegisterIn,
+    ResendCodeIn,
+    ResetPasswordIn,
+    TokenOut,
+    VerificationRequiredOut,
+    VerifyEmailIn,
+)
 from ..security import (
     create_access_token,
     hash_password,
@@ -22,6 +33,7 @@ from ..security import (
     verify_password,
 )
 
+log = logging.getLogger("cashthenics")
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 COOKIE = "ct_refresh"
 COOKIE_PATH = "/api/auth"
@@ -58,25 +70,70 @@ def _client_key(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-def _code_hash(user_id: int, code: str) -> str:
+def _code_hash(user_id: int, code: str, purpose: str = "verify") -> str:
+    # "verify" keeps the original "otp:" prefix so codes sent before purposes existed still work.
     key = get_settings().jwt_secret.encode()
-    return hmac.new(key, f"otp:{user_id}:{code}".encode(), hashlib.sha256).hexdigest()
+    prefix = "otp" if purpose == "verify" else purpose
+    return hmac.new(key, f"{prefix}:{user_id}:{code}".encode(), hashlib.sha256).hexdigest()
 
 
-def _send_code(db, user: User) -> bool:
-    """Create and email a fresh code. Returns False if the resend cooldown is still running."""
+def _new_code(db, user: User, purpose: str) -> str | None:
+    """Store a fresh code for this purpose and return it, or None while the resend cooldown runs.
+    Older unused codes for the same purpose stop working; codes for the other purpose are untouched."""
     s = get_settings()
     now = datetime.now(timezone.utc)
     last = db.execute(
-        select(EmailOtp).where(EmailOtp.user_id == user.id).order_by(EmailOtp.id.desc()).limit(1)
+        select(EmailOtp)
+        .where(EmailOtp.user_id == user.id, EmailOtp.purpose == purpose)
+        .order_by(EmailOtp.id.desc())
+        .limit(1)
     ).scalar_one_or_none()
     if last and (now - _aware(last.created_at)).total_seconds() < s.otp_resend_seconds:
-        return False
-    for old in db.execute(select(EmailOtp).where(EmailOtp.user_id == user.id, EmailOtp.consumed_at.is_(None))).scalars():
+        return None
+    for old in db.execute(
+        select(EmailOtp).where(EmailOtp.user_id == user.id, EmailOtp.purpose == purpose, EmailOtp.consumed_at.is_(None))
+    ).scalars():
         old.consumed_at = now  # only the newest code is valid
     code = f"{secrets.randbelow(1_000_000):06d}"
-    db.add(EmailOtp(user_id=user.id, code_hash=_code_hash(user.id, code), expires_at=now + timedelta(minutes=s.otp_minutes)))
+    db.add(
+        EmailOtp(
+            user_id=user.id,
+            purpose=purpose,
+            code_hash=_code_hash(user.id, code, purpose),
+            expires_at=now + timedelta(minutes=s.otp_minutes),
+        )
+    )
     db.commit()
+    return code
+
+
+def _check_code(db, user: User | None, code: str, purpose: str, limiter_key: str) -> EmailOtp:
+    """Return the matching unused code, or raise the same 400 for every kind of failure."""
+    otp = None
+    if user is not None:
+        otp = db.execute(
+            select(EmailOtp)
+            .where(EmailOtp.user_id == user.id, EmailOtp.purpose == purpose, EmailOtp.consumed_at.is_(None))
+            .order_by(EmailOtp.id.desc())
+            .limit(1)
+        ).scalar_one_or_none()
+    now = datetime.now(timezone.utc)
+    if user is None or otp is None or _aware(otp.expires_at) <= now or otp.attempts >= get_settings().otp_max_attempts:
+        login_limiter.record_failure(limiter_key)
+        raise HTTPException(400, _BAD_CODE)
+    if not hmac.compare_digest(otp.code_hash, _code_hash(user.id, code, purpose)):
+        otp.attempts += 1
+        db.commit()
+        login_limiter.record_failure(limiter_key)
+        raise HTTPException(400, _BAD_CODE)
+    return otp
+
+
+def _send_code(db, user: User) -> bool:
+    """Create and email a fresh sign-up code. Returns False if the resend cooldown is still running."""
+    code = _new_code(db, user, "verify")
+    if code is None:
+        return False
     try:
         mailer.send_otp(user.email, code)
     except mailer.MailError:
@@ -144,23 +201,8 @@ def verify_email(body: VerifyEmailIn, request: Request, response: Response, db: 
     if login_limiter.blocked(key):
         raise HTTPException(429, "Too many attempts. Please wait a minute and try again.")
     user = db.execute(select(User).where(User.email == body.email.strip().lower())).scalar_one_or_none()
-    otp = None
-    if user is not None:
-        otp = db.execute(
-            select(EmailOtp)
-            .where(EmailOtp.user_id == user.id, EmailOtp.consumed_at.is_(None))
-            .order_by(EmailOtp.id.desc())
-            .limit(1)
-        ).scalar_one_or_none()
+    otp = _check_code(db, user, body.code, "verify", key)
     now = datetime.now(timezone.utc)
-    if user is None or otp is None or _aware(otp.expires_at) <= now or otp.attempts >= get_settings().otp_max_attempts:
-        login_limiter.record_failure(key)
-        raise HTTPException(400, _BAD_CODE)
-    if not hmac.compare_digest(otp.code_hash, _code_hash(user.id, body.code)):
-        otp.attempts += 1
-        db.commit()
-        login_limiter.record_failure(key)
-        raise HTTPException(400, _BAD_CODE)
     otp.consumed_at = now
     user.email_verified_at = now
     db.commit()
@@ -178,6 +220,52 @@ def resend_code(body: ResendCodeIn, request: Request, db: DB) -> dict:
     if user is not None and _needs_verification(user):
         _send_code(db, user)
     return {"status": "sent_if_account_exists"}
+
+
+def _mail_reset_code(email: str, code: str) -> None:
+    """Runs after the response is sent, so the reply takes the same time whether or not the account exists."""
+    try:
+        mailer.send_reset_code(email, code)
+    except mailer.MailError:
+        log.error("Password reset email failed")  # never log the address or code
+
+
+@router.post("/forgot-password", status_code=202)
+def forgot_password(body: ForgotPasswordIn, request: Request, background: BackgroundTasks, db: DB) -> dict:
+    """Email a reset code. Answers the same way for every email, so it cannot reveal which emails have accounts."""
+    key = "forgot:" + _client_key(request)
+    if login_limiter.blocked(key):
+        raise HTTPException(429, "Too many attempts. Please wait a minute and try again.")
+    login_limiter.record_failure(key)  # counts every request, so one address can't be flooded with emails
+    user = db.execute(select(User).where(User.email == body.email.strip().lower())).scalar_one_or_none()
+    if user is not None:
+        code = _new_code(db, user, "reset")
+        if code is not None:
+            background.add_task(_mail_reset_code, user.email, code)
+    return {"status": "sent_if_account_exists"}
+
+
+@router.post("/reset-password", response_model=TokenOut)
+def reset_password(body: ResetPasswordIn, request: Request, response: Response, db: DB) -> TokenOut:
+    """Set a new password with an emailed reset code, sign out every device, then sign in here."""
+    key = "reset:" + _client_key(request)
+    if login_limiter.blocked(key):
+        raise HTTPException(429, "Too many attempts. Please wait a minute and try again.")
+    user = db.execute(select(User).where(User.email == body.email.strip().lower())).scalar_one_or_none()
+    otp = _check_code(db, user, body.code, "reset", key)
+    now = datetime.now(timezone.utc)
+    otp.consumed_at = now
+    user.password_hash = hash_password(body.password)
+    if user.email_verified_at is None:
+        user.email_verified_at = now  # the code proves the person can read this inbox
+    # Every existing session ends: a stolen or forgotten-on-another-phone session can't continue.
+    db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )
+    db.commit()
+    return _issue(db, response, user)
 
 
 @router.post("/refresh", response_model=TokenOut)

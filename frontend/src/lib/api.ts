@@ -223,6 +223,17 @@ export async function resendCode(email: string) {
   await api("/auth/resend-code", { method: "POST", body: { email } });
 }
 
+/** Ask for a password reset code. The server answers the same way whether or not the email has an account. */
+export async function forgotPassword(email: string) {
+  await api("/auth/forgot-password", { method: "POST", body: { email } });
+}
+
+/** Set a new password with the emailed code. Signs out every other device and signs in here. */
+export async function resetPassword(email: string, code: string, password: string) {
+  const data = await api<{ access_token: string }>("/auth/reset-password", { method: "POST", body: { email, code, password } });
+  setAccessToken(data.access_token);
+}
+
 export async function signOut() {
   try {
     await api("/auth/logout", { method: "POST" });

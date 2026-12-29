@@ -10,7 +10,7 @@ import { ToastProvider } from "./components/Toast";
 import Layout from "./components/Layout";
 import { Button, Spinner } from "./components/ui";
 import Home from "./pages/Home";
-import { Login, Signup, Welcome } from "./pages/Auth";
+import { ForgotPassword, Login, Signup, Welcome } from "./pages/Auth";
 import Onboarding from "./pages/Onboarding";
 import Privacy from "./pages/Privacy";
 
@@ -150,6 +150,7 @@ export default function App() {
           <Route path="/" element={<Welcome />} />
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
+          <Route path="/forgot" element={<ForgotPassword />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -6,7 +6,7 @@ Version numbers here are milestones (see [docs README](README.md)), not package 
 
 ## v1.1 — on `dev`, not released
 
-Written 28 December 2026. Compares `dev` at `b304399` with `main` at `8a72d64`. `dev` has 10 commits that `main` does not; `main` has none that `dev` lacks, so a merge has no conflicts to resolve.
+Written 28 December 2026, updated 30 December 2026 with password reset. Compares `dev` with `main` at `8a72d64`. `dev` has commits that `main` does not; `main` has none that `dev` lacks, so a merge has no conflicts to resolve.
 
 ### New for users
 
@@ -17,6 +17,7 @@ Written 28 December 2026. Compares `dev` at `b304399` with `main` at `8a72d64`. 
 5. **Action button settings (Profile → Action button).** Choose what a single tap does, which actions appear and in what order, which shortcuts sit on each action, the amount each habit tap adds (for example 1 glass of water, 10 minutes of reading), and vibration. Every change saves instantly on this phone. These settings are stored per device and do not sync between phones.
 6. **Refunds setting.** Profile → Refunds: **Reduce expenses** (default) nets refunds against spending in the period they arrive; **Count as income** shows them as credit. Both give the same balance, daily amount and savings room. Original purchases are never edited.
 7. **Profile tab.** Profile replaces Wrapped in the bottom bar. Wrapped and past recaps open from Profile, and Home shows a "Wrapped so far" card from the 26th to the last day of each month.
+8. **Forgot password.** Sign in → "Forgot password?" emails a 6-digit code (same rules as sign-up codes: 10 minutes, 5 wrong tries, one new code a minute). Entering it with a new password signs you in and signs you out on every other device. The first step answers the same way whether or not the email has an account.
 
 ### Fixed
 
@@ -30,12 +31,14 @@ Written 28 December 2026. Compares `dev` at `b304399` with `main` at `8a72d64`. 
 
 ### Behind the scenes
 
-- **Database migrations V4–V7** (Flyway, run in order after V3):
+- **Database migrations V4–V8** (Flyway, run in order after V3):
   - V4 adds `credits`.
   - V5 adds `budget_openings`, one starting adjustment per user.
   - V6 adds credit notes, plus a retry key on savings contributions so a repeated save can't be counted twice.
   - V7 adds `profiles.refunds_reduce_spending`, defaulting to true for existing and new accounts.
+  - V8 adds `email_otps.purpose`, so a sign-up code can't reset a password and a reset code can't confirm sign-up. Existing codes count as sign-up codes.
 - **New API endpoints:**
+  - `POST /api/auth/forgot-password` and `POST /api/auth/reset-password`
   - `GET/POST /api/credits`
   - `DELETE /api/credits/{id}`
   - `POST /api/me/budget-preview`
@@ -55,14 +58,16 @@ Written 28 December 2026. Compares `dev` at `b304399` with `main` at `8a72d64`. 
 
 ### Not verified yet: do before merging to `main`
 
-1. **Back up Neon** (`.\db\backup.ps1`), then **apply V4–V7** with `.\db\migrate.ps1` and confirm all four show Success. Merging deploys the new code at once, and it expects these tables.
+1. **Back up Neon** (`.\db\backup.ps1`), then **apply V4–V8** with `.\db\migrate.ps1` and confirm all five show Success. Merging deploys the new code at once, and it expects these tables.
 2. **Test on a real Android phone and, if possible, an iPhone:** the wheel gestures, vibration, the Home card with the on-screen keyboard, and Save on short screens.
 3. **Switch the refund setting on PostgreSQL** and confirm the balance doesn't change.
-4. **Run a live Flyway upgrade** of an existing database (so far V4–V7 were checked on fresh local databases).
-5. **Accept these limits, or note them:**
+4. **Run a live Flyway upgrade** of an existing database (so far V4–V8 were checked on fresh local databases).
+5. **Request a real reset code** on the live site and check it arrives (and whether it lands in spam).
+6. **Accept these limits, or note them:**
    - Action button settings don't sync between devices.
    - Credits can't be added offline.
    - Refunds aren't linked to the purchase they refund.
+   - After a reset, other devices can keep working for up to 15 minutes, until their short-lived access token expires. Their sessions can't be renewed.
 
 ---
 
